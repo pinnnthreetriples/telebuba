@@ -1,4 +1,4 @@
-"""Migrations 68-70, 103, 111 and 112 — chat-broadcast tables, lists, rests, refusals, pins.
+"""Migrations 68-70, 103, 111, 112 and 127 — chat-broadcast tables, lists, rests, refusals, pins.
 
 ``CREATE ... IF NOT EXISTS`` throughout: ``create_all`` runs BEFORE ``apply_migrations``,
 so on a fresh database the schema comes from ``core.repositories.chat_broadcast._tables``
@@ -259,3 +259,14 @@ def _add_chat_broadcast_pinned(connection: Connection) -> None:
         connection.exec_driver_sql(
             "ALTER TABLE chat_broadcast_targets ADD COLUMN pinned INTEGER DEFAULT 0 NOT NULL"
         )
+
+
+def _add_chat_broadcast_spam_recovery(connection: Connection) -> None:
+    # #127: when an account's recovery from a spam block began, per account (quarantine, then
+    # lighter caps). Nothing to backfill: no mark = no recovery under way.
+    connection.exec_driver_sql(
+        "CREATE TABLE IF NOT EXISTS chat_broadcast_spam_recovery ("
+        " account_id VARCHAR NOT NULL,"
+        " started_at_unix INTEGER NOT NULL,"
+        " PRIMARY KEY (account_id))",
+    )

@@ -65,7 +65,13 @@ async def test_the_caller_scope_reaches_the_gateway() -> None:
 async def test_a_postponed_check_at_the_end_of_the_rest_keeps_resting_instead_of_halting(
     telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    campaign_id = await seed(accounts=("a1",), targets=("@alpha", "@beta"), messages=("Hi",))
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha", "@beta"),
+        messages=("Hi",),
+        spam_quarantine_hours=0,
+        spam_recovery_days=0,
+    )
     telegram.send_answers["a1"] = [refused("peer_flood")]
     script = iter(["deferred", "deferred", "clean"])
     callers: list[str | None] = []
@@ -106,7 +112,13 @@ async def test_a_failed_or_refused_check_at_the_end_of_the_rest_keeps_resting_ne
     telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch, failed: str
 ) -> None:
     """D9: a transport failure (or a refusal) is no reading, so it is never counted as a block."""
-    campaign_id = await seed(accounts=("a1",), targets=("@alpha", "@beta"), messages=("Hi",))
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha", "@beta"),
+        messages=("Hi",),
+        spam_quarantine_hours=0,
+        spam_recovery_days=0,
+    )
     telegram.send_answers["a1"] = [refused("peer_flood")]
     script = iter([failed, failed, "clean"])
 

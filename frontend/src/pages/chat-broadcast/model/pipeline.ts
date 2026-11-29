@@ -318,6 +318,23 @@ export function pipelineView(t: TFunction, inputs: Inputs): PipelineView {
       }),
     });
   }
+  const recovering = board.accounts.filter((account) => account.spam_recovery === 'recovering');
+  if (recovering.length > 0) {
+    extras.push({
+      tone: 'info',
+      text: t('chatBroadcast.pipeline.notice.accountsRecovering', {
+        names: recovering
+          .map((account) => {
+            const name = inputs.nameOf(account.account_id);
+            const until = account.spam_recovery_until;
+            return until
+              ? `${name} (${t('chatBroadcast.recoveringUntil', { time: inputs.time(until) })})`
+              : name;
+          })
+          .join(', '),
+      }),
+    });
+  }
   if (busy.length > 0) {
     extras.push({
       tone: 'info',

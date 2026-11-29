@@ -34,7 +34,7 @@ from core.repositories import chat_broadcast as repository
 from core.telegram_client import TelegramReadError
 from schemas.telegram_actions_rights import CheckWriteRights, WriteRightsResult
 from services import _account_owner
-from services.chat_broadcast import _moves, _seams
+from services.chat_broadcast import _moves, _seams, _spam_recovery
 from services.chat_broadcast._verdicts import halt_reason
 
 if TYPE_CHECKING:
@@ -104,13 +104,16 @@ async def limit_ends(ctx: RunContext, account_id: str) -> tuple[int, str] | None
     The windows roll, so the moment is the oldest send that has to fall out of the
     window before one more fits in it.
     """
-    if not ctx.settings.account_limit:
+    caps = await _spam_recovery.caps(ctx, account_id)
+    if caps.quarantine_until is not None:
+        return caps.quarantine_until, _spam_recovery.QUARANTINE_REASON
+    if caps.per_hour is None or caps.per_day is None:
         return None
     now = _seams.now()
     ends: list[tuple[int, str]] = []
     for window, cap, reason in (
-        (_HOUR, ctx.settings.per_hour, "hour_limit"),
-        (_DAY, ctx.settings.per_day, "day_limit"),
+        (_HOUR, caps.per_hour, "hour_limit"),
+        (_DAY, caps.per_day, "day_limit"),
     ):
         times = await repository.list_account_send_times_since(account_id, now - window)
         if len(times) >= cap:
@@ -120,12 +123,15 @@ async def limit_ends(ctx: RunContext, account_id: str) -> tuple[int, str] | None
 
 async def spare_sends(ctx: RunContext, account_id: str) -> int | None:
     """Sends the account's hourly and daily limits still allow now; ``None`` = no limit."""
-    if not ctx.settings.account_limit:
+    caps = await _spam_recovery.caps(ctx, account_id)
+    if caps.quarantine_until is not None:
+        return 0
+    if caps.per_hour is None or caps.per_day is None:
         return None
     now = _seams.now()
     left = [
         cap - len(await repository.list_account_send_times_since(account_id, now - window))
-        for window, cap in ((_HOUR, ctx.settings.per_hour), (_DAY, ctx.settings.per_day))
+        for window, cap in ((_HOUR, caps.per_hour), (_DAY, caps.per_day))
     ]
     return max(0, min(left))
 
@@ -359,23 +365,19 @@ async def sit_out(
             return False
         if item.resting_until_unix is None:
             return True
-        if (remaining := item.resting_until_unix - _seams.now()) > 0:
+        until = await _spam_recovery.rest_end(ctx, item, item.resting_until_unix)
+        if (remaining := until - _seams.now()) > 0:
             if meanwhile is not None and item.rest_reason in LIMIT_REASONS:
                 await meanwhile()
-                remaining = item.resting_until_unix - _seams.now()
+                remaining = until - _seams.now()
             await _seams.sleep(max(1, min(remaining, tick)))
             continue
         _seams.assert_live_run()
-        if item.rest_reason in SPAM_REASONS:
-            verdict = await _spam_verdict(account_id, "chat_broadcast.rest_end")
-            if verdict == "limited":
-                await _moves.halt_account(ctx, account_id, "spam_block")
+        if item.rest_reason in SPAM_REASONS or item.rest_reason == _spam_recovery.QUARANTINE_REASON:
+            ended = await _spam_rest_ended(ctx, account_id, item.rest_reason)
+            if ended == "halted":
                 return False
-            if verdict != "clean":
-                # No reading (the budget said later, the guard refused, the probe failed): that
-                # is not a block, so the account keeps resting and is asked again on the next
-                # tick instead of being halted (D9).
-                await _seams.sleep(tick)
+            if ended == "again":
                 continue
         if item.rest_reason in LIMIT_REASONS and (ends := await limit_ends(ctx, account_id)):
             await repository.rest_account(ctx.campaign_id, account_id, ends[0], ends[1])
@@ -388,6 +390,28 @@ async def sit_out(
             extra={"campaign_id": ctx.campaign_id, "reason": item.rest_reason},
         )
         return True
+
+
+async def _spam_rest_ended(
+    ctx: RunContext, account_id: str, reason: str
+) -> Literal["halted", "again", "clear"]:
+    """@SpamBot's word at the end of a spam rest or a quarantine.
+
+    A block still standing takes the account out. No reading (the budget said later, the guard
+    refused, the probe failed) is not a block: it keeps resting and is asked again on the next
+    tick instead of being halted (D9). Clean ends the quarantine; after a plain spam rest it
+    begins one (``_spam_recovery.begin``), so the account is resting again.
+    """
+    verdict = await _spam_verdict(account_id, "chat_broadcast.rest_end")
+    if verdict == "limited":
+        await _moves.halt_account(ctx, account_id, "spam_block")
+        return "halted"
+    if verdict != "clean":
+        await _seams.sleep(settings.chat_broadcast.rest_poll_seconds)
+        return "again"
+    if reason in SPAM_REASONS and await _spam_recovery.begin(ctx, account_id):
+        return "again"
+    return "clear"
 
 
 async def _roster_item(ctx: RunContext, account_id: str) -> RosterAccount | None:

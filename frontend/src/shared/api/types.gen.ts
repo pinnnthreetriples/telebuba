@@ -2099,6 +2099,14 @@ export type ChatBroadcastBoardAccount = {
    * Rest Reason
    */
   rest_reason?: string | null;
+  /**
+   * Spam Recovery
+   */
+  spam_recovery?: 'quarantine' | 'recovering' | null;
+  /**
+   * Spam Recovery Until
+   */
+  spam_recovery_until?: string | null;
 };
 
 /**
@@ -2630,6 +2638,14 @@ export type ChatBroadcastSettings = {
    * Per Day
    */
   per_day?: number;
+  /**
+   * Spam Quarantine Hours
+   */
+  spam_quarantine_hours?: number;
+  /**
+   * Spam Recovery Days
+   */
+  spam_recovery_days?: number;
   /**
    * Skip Errors
    */

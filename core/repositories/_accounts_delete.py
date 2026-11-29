@@ -99,6 +99,27 @@ def _purge_neurocomment(connection: Connection, account_id: str) -> None:
     )
 
 
+def _purge_chat_broadcast(connection: Connection, account_id: str) -> None:
+    from core.repositories.chat_broadcast._tables import (  # noqa: PLC0415
+        _chat_broadcast_accounts,
+        _chat_broadcast_spam_recovery,
+    )
+
+    # The broadcast roster FKs accounts too; a RUNNING campaign never gets here.
+    connection.execute(
+        delete(_chat_broadcast_accounts).where(
+            _chat_broadcast_accounts.c.account_id == account_id,
+        ),
+    )
+    # The spam-recovery mark has no FK (migration #127): a re-import under the same id
+    # would otherwise inherit its predecessor's quarantine or reduced caps.
+    connection.execute(
+        delete(_chat_broadcast_spam_recovery).where(
+            _chat_broadcast_spam_recovery.c.account_id == account_id,
+        ),
+    )
+
+
 def _delete_scheduled_posts(connection: Connection, account_id: str) -> None:
     # Scheduled posts FK accounts.account_id; their media rows cascade from the
     # post. The stored files are swept by the service once the rows are gone.
@@ -162,9 +183,6 @@ def _delete_account(account_id: str) -> None:
     from core.repositories.account_folders._tables import (  # noqa: PLC0415
         _account_folder_members,
     )
-    from core.repositories.chat_broadcast._tables import (  # noqa: PLC0415
-        _chat_broadcast_accounts,
-    )
     from core.repositories.dialogues import dialogue_messages, dialogue_pairs  # noqa: PLC0415
     from core.repositories.masstagging._tables import (  # noqa: PLC0415
         _masstagging_account_day,
@@ -195,12 +213,7 @@ def _delete_account(account_id: str) -> None:
                 _account_folder_members.c.account_id == account_id,
             ),
         )
-        # The broadcast roster FKs accounts too; a RUNNING campaign never gets here.
-        connection.execute(
-            delete(_chat_broadcast_accounts).where(
-                _chat_broadcast_accounts.c.account_id == account_id,
-            ),
-        )
+        _purge_chat_broadcast(connection, account_id)
         # The masstagging roster FKs accounts; its day counters are the account's own.
         connection.execute(
             delete(_masstagging_accounts).where(_masstagging_accounts.c.account_id == account_id),

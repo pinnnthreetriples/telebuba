@@ -1,7 +1,7 @@
 ---
 name: runtime-chat-broadcast
 description: Chat broadcast campaigns, joins into lists, chains, rounds and the board by chat.
-last_updated: 2026-11-25
+last_updated: 2026-11-30
 edges:
   - target: context/runtime-neuroshilling.md
     condition: the run lifecycle it copies, or the account-ownership registry
@@ -58,10 +58,10 @@ neuroshilling's (claim, run id, fenced seams, journal, restart resume).
 - The run does not stall while an account can come back. A busy account is claimed as
   soon as it frees up; one halted by errors in a row or a crash is returned after a
   pause, a few times, and a successful send resets the count. A spam block and a dead
-  session return only by Start and Continue. The run stalls only when nobody is live,
-  resting, claimable or retryable, and names the cause in `last_error`: `accounts_spam`,
-  `accounts_errors`, `accounts_dead`, or `accounts_busy` (only accounts held elsewhere,
-  after `CHAT_BROADCAST__CLAIM_GIVE_UP_SECONDS`).
+  session return only by Start and Continue. After a spam block (@SpamBot clean or
+  Start): quarantine, then a third of its caps (`_spam_recovery`, per account). The run
+  stalls only if nobody is live, resting, claimable or retryable, naming the cause in
+  `last_error` (`accounts_spam|errors|dead|busy`; busy: only accounts held elsewhere).
 - Supervisor and scheduler faults are logged and retried, never charged to an account.
 - Settings cannot be saved while a run is attached, except the pauses: they are read live
   and the rests under way are redrawn from their own start.
@@ -72,8 +72,8 @@ neuroshilling's (claim, run id, fenced seams, journal, restart resume).
 - A deletion is an admin's signal the operator may overrule: a kept chat still records
   deletions but is skipped only for a ban. `chat_kind` tells the deletion check whether
   message ids are shared (megagroup) or per account (basic group).
-- Logs never hold a chat's invite or folder link: events name it by `_moves.chat_ref`
-  (handle, id or position), gateway rows by `loggable_ref`'s fingerprint. `chat_key` stays.
+- Logs never hold a chat's invite or folder link: events name it by `_moves.chat_ref`,
+  gateway rows by `loggable_ref`'s fingerprint. `chat_key` stays.
 - The board orders rows once per load and keys expansion by chat, so a row the operator
   acts on does not slide away.
 
