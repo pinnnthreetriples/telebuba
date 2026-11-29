@@ -26,10 +26,9 @@ def _columns(engine: Engine) -> dict[str, str]:
     return {str(row["name"]): str(row["type"]) for row in rows}
 
 
-def test_the_registry_carries_the_migration_last_and_exactly_once() -> None:
+def test_the_registry_carries_the_migration_exactly_once() -> None:
     entries = [entry for entry in MIGRATIONS if entry[2] is _STEP]
     assert entries == [(126, "add_account_twofa_attempts", _STEP)]
-    assert MIGRATIONS[-1][0] == 126
     versions = [entry[0] for entry in MIGRATIONS]
     assert versions == sorted(versions)
     assert len(versions) == len(set(versions))

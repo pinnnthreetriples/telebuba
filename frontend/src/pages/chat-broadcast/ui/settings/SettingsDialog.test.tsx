@@ -176,6 +176,35 @@ test('pace: ranges, volume and safety write the draft', async () => {
   expect(screen.getByText('Не сохранено')).toBeInTheDocument();
 });
 
+test('spam recovery: both settings default to 24 and 3 and are saved', async () => {
+  routeApi();
+  open();
+  const user = userEvent.setup();
+
+  const quarantine = screen.getByLabelText('Карантин после спам-блока, ч');
+  expect(quarantine).toHaveValue(24);
+  expect(screen.getByLabelText('Восстановление после спам-блока, дней')).toHaveValue(3);
+  await user.clear(quarantine);
+  await user.type(quarantine, '9999');
+  expect(quarantine).toHaveValue(720);
+  await user.clear(quarantine);
+  await user.type(quarantine, '12');
+  const days = screen.getByLabelText('Восстановление после спам-блока, дней');
+  await user.clear(days);
+  await user.type(days, '5');
+
+  await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+  const preview = await screen.findByRole('dialog', { name: 'Проверьте, как пойдёт рассылка' });
+  await user.click(within(preview).getByRole('button', { name: 'Подтвердить' }));
+  await waitFor(() => {
+    expect(callsTo(PUT, 'PUT')).toHaveLength(1);
+  });
+  const body = (await callsTo(PUT, 'PUT')[0]!.clone().json()) as {
+    settings: { spam_quarantine_hours: number; spam_recovery_days: number };
+  };
+  expect(body.settings).toMatchObject({ spam_quarantine_hours: 12, spam_recovery_days: 5 });
+});
+
 test('messages: a repeat count lays the round out and is saved', async () => {
   routeApi();
   open();

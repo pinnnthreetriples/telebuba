@@ -80,6 +80,9 @@ class ChatBroadcastSettings(BaseSettings):
     # A spam block (PeerFlood, or a ban @SpamBot confirms) rests the account this long;
     # @SpamBot is asked again at its end, and a block still standing takes it out.
     spam_rest_seconds: float = Field(default=21600.0, gt=0.0)
+    # After a spam block, the recovery period divides the account's hourly and daily send
+    # caps by this (3 = a third of the normal work).
+    spam_comeback_divisor: int = Field(default=3, ge=1)
     # "Typing…" lasts proportionally to the text, within these bounds.
     typing_chars_per_second: float = Field(default=12.0, gt=0.0)
     typing_min_seconds: float = Field(default=1.5, ge=0.0)

@@ -146,7 +146,13 @@ async def test_a_block_still_standing_at_the_end_of_the_rest_takes_the_account_o
 async def test_a_postponed_check_at_the_end_keeps_the_known_block_resting(
     telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    campaign_id = await seed(accounts=("a1",), targets=("@alpha",), messages=("Hi",))
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha",),
+        messages=("Hi",),
+        spam_quarantine_hours=0,
+        spam_recovery_days=0,
+    )
     await _store("a1", "limited")
     _answers(monkeypatch, telegram, "deferred", "deferred", "clean")
 
@@ -164,7 +170,13 @@ async def test_a_failed_or_refused_check_at_the_end_keeps_the_known_block_restin
     telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch, no_answer: str
 ) -> None:
     """D9: a transport failure or a refusal is no reading, so it never takes the account out."""
-    campaign_id = await seed(accounts=("a1",), targets=("@alpha",), messages=("Hi",))
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha",),
+        messages=("Hi",),
+        spam_quarantine_hours=0,
+        spam_recovery_days=0,
+    )
     await _store("a1", "limited")
     _answers(monkeypatch, telegram, no_answer, no_answer, "clean")
 

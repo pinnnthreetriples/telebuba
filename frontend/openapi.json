@@ -29811,6 +29811,33 @@
               }
             ],
             "title": "Rest Reason"
+          },
+          "spam_recovery": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "quarantine",
+                  "recovering"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spam Recovery"
+          },
+          "spam_recovery_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spam Recovery Until"
           }
         },
         "type": "object",
@@ -30737,6 +30764,20 @@
             "minimum": 1.0,
             "title": "Per Day",
             "default": 120
+          },
+          "spam_quarantine_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Spam Quarantine Hours",
+            "default": 24
+          },
+          "spam_recovery_days": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Spam Recovery Days",
+            "default": 3
           },
           "skip_errors": {
             "type": "boolean",

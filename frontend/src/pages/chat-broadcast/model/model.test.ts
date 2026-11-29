@@ -424,6 +424,57 @@ test('a chat whose account rests says why and when it writes, not a countdown th
   ]);
 });
 
+test('quarantine reads as a rest reason and a recovering account gets its own note', () => {
+  const spam = board({
+    accounts: [
+      {
+        account_id: 'a1',
+        state: 'resting',
+        halted_reason: null,
+        busy_owner: null,
+        resting_until: '2026-10-06T14:32:00Z',
+        rest_reason: 'spam_quarantine',
+        spam_recovery: 'quarantine',
+        spam_recovery_until: '2026-10-06T14:32:00Z',
+      },
+      {
+        account_id: 'a2',
+        state: 'active',
+        halted_reason: null,
+        busy_owner: null,
+        spam_recovery: 'recovering',
+        spam_recovery_until: '2026-10-09T10:00:00Z',
+      },
+    ],
+  });
+  const texts = pipelineView(t, {
+    board: spam,
+    settings: draftOf(SETTINGS_READ).settings,
+    missing: [],
+    time,
+    nameOf: (id) => `n-${id}`,
+  }).extras.map((extra) => extra.text);
+
+  expect(texts).toEqual([
+    expect.stringContaining('n-a1 (карантин после спам-блока до 14:32)'),
+    expect.stringContaining('n-a2 (восстановление ⅓ до 10:00)'),
+  ]);
+});
+
+test('a draft starts with a 24 h quarantine and 3 recovery days and keeps the saved ones', () => {
+  expect(DEFAULT_SETTINGS).toMatchObject({ spam_quarantine_hours: 24, spam_recovery_days: 3 });
+  const saved = draftOf({
+    ...SETTINGS_READ,
+    settings: { ...SETTINGS_READ.settings, spam_quarantine_hours: 0, spam_recovery_days: 7 },
+  });
+
+  expect(saved.settings).toMatchObject({ spam_quarantine_hours: 0, spam_recovery_days: 7 });
+  expect(bodyOf(saved, 'stamp').settings).toMatchObject({
+    spam_quarantine_hours: 0,
+    spam_recovery_days: 7,
+  });
+});
+
 const settingsOf = () => draftOf(SETTINGS_READ).settings;
 const noticeOf = (over: Partial<ChatBroadcastBoard>, nameOf = (id: string) => id) =>
   pipelineView(t, { board: board(over), settings: settingsOf(), missing: [], time, nameOf }).notice;

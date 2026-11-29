@@ -2508,6 +2508,7 @@
     "own_session_marked": "The operator marked a session as ours (or took the mark back)"
   },
   "logEventReason": {
+    "spam_quarantine": "quarantine after a spam block",
     "proxy_changed": "the proxy changed",
     "account_not_alive": "the account is not in a working state, @SpamBot was not asked",
     "no_proxy": "the account has no proxy, @SpamBot was not asked",
@@ -4708,6 +4709,7 @@
         "stalledDead": "Broadcast stalled: the accounts' sessions are invalid or the accounts are unavailable. Add working accounts in the settings and press “Continue”.",
         "stalledBusy": "Broadcast stalled: the free accounts are busy with another campaign or feature. Free them up or add other accounts in the settings and press “Continue”.",
         "halted": "Dropped out: {{names}} — their chats were passed to the other accounts.",
+        "accountsRecovering": "Recovering after a spam block: {{names}}.",
         "accountsResting": "Resting, back by themselves: {{names}}. Chats that cannot wait already went to accounts with room.",
         "busy": "Busy with other modules and left out: {{names}}."
       },
@@ -4812,6 +4814,7 @@
       "UserBannedInChannelError": "spam block, checking with @SpamBot",
       "hour_limit": "hourly limit",
       "day_limit": "daily limit",
+      "spam_quarantine": "quarantine after a spam block",
       "other": "pause"
     },
     "haltReason": {
@@ -4824,6 +4827,7 @@
       "ChannelsTooMuchError": "too many chats in the account"
     },
     "restUntil": "until {{time}}",
+    "recoveringUntil": "recovery ⅓ until {{time}}",
     "status": {
       "queued": "Queued",
       "joining": "Joining",
@@ -5078,7 +5082,10 @@
         "skipDeletedExample": "Deleted in @chat in round 1 → skipped in rounds 2 and 3.",
         "errors": "Stop an account after errors in a row",
         "errorsHint": "This many failures in a row that are the account's fault — it leaves the broadcast and its chats go to the others. 0 — never stop.",
-        "errorsExample": "10 → the account stops after the 10th failure in a row."
+        "errorsExample": "10 → the account stops after the 10th failure in a row.",
+        "spamQuarantine": "Quarantine after a spam block, h",
+        "spamRecovery": "Recovery after a spam block, days",
+        "spamHint": "After a spam block the account first sits out the quarantine (sends and joins nothing), then for the recovery days its hourly and daily limits are divided by 3 — even if the per-account limit is off. 0 and 0 turns this off."
       }
     },
     "preview": {

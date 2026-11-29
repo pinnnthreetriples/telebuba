@@ -322,6 +322,31 @@ function Safety({
           }}
         />
       </Row>
+      <Row
+        label={t('chatBroadcast.settings.pace.spamQuarantine')}
+        hint={t('chatBroadcast.settings.pace.spamHint')}
+      >
+        <NumberField
+          value={settings.spam_quarantine_hours}
+          min={0}
+          max={720}
+          label={t('chatBroadcast.settings.pace.spamQuarantine')}
+          onChange={(value) => {
+            onPatch({ spam_quarantine_hours: value });
+          }}
+        />
+      </Row>
+      <Row label={t('chatBroadcast.settings.pace.spamRecovery')}>
+        <NumberField
+          value={settings.spam_recovery_days}
+          min={0}
+          max={60}
+          label={t('chatBroadcast.settings.pace.spamRecovery')}
+          onChange={(value) => {
+            onPatch({ spam_recovery_days: value });
+          }}
+        />
+      </Row>
     </div>
   );
 }

@@ -49,6 +49,11 @@ from core.repositories.chat_broadcast._rounds import (
     promote_target,
     rest_target,
 )
+from core.repositories.chat_broadcast._spam_recovery import (
+    fetch_spam_recovery,
+    list_spam_recovery,
+    mark_spam_recovery,
+)
 from core.repositories.chat_broadcast._targets import (
     add_refusal,
     fetch_target,
@@ -79,6 +84,7 @@ __all__ = [
     "delete_campaign",
     "delete_collection",
     "fetch_campaign",
+    "fetch_spam_recovery",
     "fetch_target",
     "halt_account",
     "keep_target",
@@ -91,8 +97,10 @@ __all__ = [
     "list_live_campaigns",
     "list_roster",
     "list_running_account_names",
+    "list_spam_recovery",
     "list_targets",
     "mark_deleted",
+    "mark_spam_recovery",
     "merge_targets",
     "move_target_rest",
     "promote_target",

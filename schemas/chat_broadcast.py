@@ -160,6 +160,10 @@ class ChatBroadcastSettings(BaseModel):
     account_limit: bool = True
     per_hour: int = Field(default=20, ge=1, le=10_000)
     per_day: int = Field(default=120, ge=1, le=100_000)
+    # An account back from a spam block sends and joins nothing for ``spam_quarantine_hours``,
+    # then works at a fraction of its caps for ``spam_recovery_days`` (0 = skip that stage).
+    spam_quarantine_hours: int = Field(default=24, ge=0, le=720)
+    spam_recovery_days: int = Field(default=3, ge=0, le=60)
     skip_errors: bool = True
     skip_deleted: bool = True
     # 0 = never stop an account for its errors.

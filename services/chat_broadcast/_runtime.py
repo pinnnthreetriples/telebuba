@@ -25,7 +25,14 @@ from core.logging import log_event
 from core.repositories import chat_broadcast as repository
 from core.repositories.neurocomment import list_active_campaign_account_names
 from services import _account_owner
-from services.chat_broadcast import _coordinator, _rotation, _seams, _state
+from services.chat_broadcast import (
+    _coordinator,
+    _recovery,
+    _rotation,
+    _seams,
+    _spam_recovery,
+    _state,
+)
 from services.chat_broadcast._context import usable_chain
 from services.chat_broadcast._errors import (
     CAMPAIGN_CHANGED,
@@ -88,9 +95,15 @@ async def _revive(campaign_id: str) -> None:
     A halt for errors in a row or a spam block that was still standing is a verdict on
     that moment; pressing Start is the operator asking to try again, and the count of
     times the run brought an account back on its own starts over. A rest under way is
-    kept — it ends on its own.
+    kept — it ends on its own. An account back from a spam block goes through its
+    quarantine first (``_spam_recovery``).
     """
     _state.reset_retries(campaign_id)
+    blocked = {
+        item.account_id
+        for item in await repository.list_roster(campaign_id)
+        if item.state == "halted" and item.halted_reason == _recovery.SPAM_HALT
+    }
     revived = await repository.revive_accounts(campaign_id, _rotation.FINAL_HALT_REASONS)
     for account_id in revived:
         await log_event(
@@ -99,6 +112,11 @@ async def _revive(campaign_id: str) -> None:
             account_id=account_id,
             extra={"campaign_id": campaign_id, "reason": "restart"},
         )
+    if (back := blocked.intersection(revived)) and (
+        record := await repository.fetch_campaign(campaign_id)
+    ):
+        for account_id in sorted(back):
+            await _spam_recovery.begin_for(campaign_id, settings_of(record), account_id)
 
 
 async def _launchable_roster(record: CampaignRecord) -> list[str]:

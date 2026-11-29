@@ -21,11 +21,12 @@ from schemas.chat_broadcast_board import (
     ChatBroadcastHistoryEntry,
     ChatBroadcastPhase,
 )
-from services.chat_broadcast import _moves, _schedule, _seams
+from services.chat_broadcast import _moves, _schedule, _seams, _spam_recovery
 from services.chat_broadcast._context import usable_chain
 from services.chat_broadcast.campaigns import busy_owners, settings_of, to_campaign
 
 if TYPE_CHECKING:
+    from schemas.chat_broadcast import ChatBroadcastSettings
     from schemas.chat_broadcast_board import ChatBroadcastBusyOwner
     from schemas.chat_broadcast_records import (
         CampaignRecord,
@@ -60,7 +61,8 @@ async def load_board(campaign_id: str) -> ChatBroadcastBoard | None:
     targets = await repository.list_targets(campaign_id)
     journal = await repository.list_journal(campaign_id, record.run_id) if record.run_id else []
     events = await repository.list_events(campaign_id)
-    accounts = [_account(item, busy) for item in roster]
+    marks = await repository.list_spam_recovery(item.account_id for item in roster)
+    accounts = [_account(item, busy, _recovery_of(item, marks, parsed)) for item in roster]
     phase = _phase(record, targets)
     return ChatBroadcastBoard(
         campaign=to_campaign(record).model_copy(
@@ -80,8 +82,24 @@ async def load_board(campaign_id: str) -> ChatBroadcastBoard | None:
     )
 
 
+def _recovery_of(
+    item: RosterAccount, marks: dict[str, int], parsed: ChatBroadcastSettings
+) -> tuple[_spam_recovery.Phase, int] | None:
+    """Where the account's recovery from a spam block stands, by this campaign's settings."""
+    if item.state == "halted" or item.account_id not in marks:
+        return None
+    return _spam_recovery.phase(
+        marks[item.account_id],
+        _seams.now(),
+        parsed.spam_quarantine_hours,
+        parsed.spam_recovery_days,
+    )
+
+
 def _account(
-    item: RosterAccount, busy: dict[str, ChatBroadcastBusyOwner]
+    item: RosterAccount,
+    busy: dict[str, ChatBroadcastBusyOwner],
+    recovery: tuple[_spam_recovery.Phase, int] | None,
 ) -> ChatBroadcastBoardAccount:
     state: Literal["active", "resting", "halted", "busy"] = "active"
     if item.state == "halted":
@@ -97,6 +115,8 @@ def _account(
         busy_owner=busy.get(item.account_id),
         resting_until=_at(item.resting_until_unix) if state == "resting" else None,
         rest_reason=item.rest_reason if state == "resting" else None,
+        spam_recovery=None if recovery is None else recovery[0],
+        spam_recovery_until=None if recovery is None else _at(recovery[1]),
     )
 
 

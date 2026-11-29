@@ -133,6 +133,10 @@ class ChatBroadcastBoardAccount(BaseModel):
     # (``flood_wait``, ``peer_flood``, ``hour_limit``, ``day_limit``, …) the SPA words.
     resting_until: datetime | None = None
     rest_reason: str | None = None
+    # Back from a spam block: in ``quarantine`` (nothing sent or joined) or ``recovering`` (a
+    # share of the normal caps) until ``spam_recovery_until``. Not shown for a halted account.
+    spam_recovery: Literal["quarantine", "recovering"] | None = None
+    spam_recovery_until: datetime | None = None
 
 
 class ChatBroadcastCounters(BaseModel):

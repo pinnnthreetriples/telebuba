@@ -188,6 +188,16 @@ _chat_broadcast_events = Table(
     Index("ix_cb_events_chat", "campaign_id", "chat_key", "at_unix"),
 )
 
+# A spam block is the ACCOUNT's, so when its recovery began is kept per account, not per
+# campaign: every campaign that holds it respects the quarantine and the lighter caps.
+# Added by migration 127.
+_chat_broadcast_spam_recovery = Table(
+    "chat_broadcast_spam_recovery",
+    _metadata,
+    Column("account_id", String, primary_key=True),
+    Column("started_at_unix", Integer, nullable=False),
+)
+
 # The operator's saved chat lists («категории»). A list is COPIED into a campaign's
 # settings when picked, never linked: editing it later changes no campaign.
 _chat_broadcast_collections = Table(

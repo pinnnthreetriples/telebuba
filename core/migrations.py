@@ -57,6 +57,7 @@ from core.migration_steps_chat_broadcast import (
     _add_chat_broadcast_ignore_deleted,
     _add_chat_broadcast_pinned,
     _add_chat_broadcast_refusals,
+    _add_chat_broadcast_spam_recovery,
     _add_chat_broadcast_tables,
 )
 from core.migration_steps_comment_mode import _add_neurocomment_settings_comment_mode
@@ -324,6 +325,7 @@ MIGRATIONS: tuple[tuple[int, str, _Migration], ...] = (
     (124, "add_account_link_status", _add_account_link_status),
     (125, "add_account_security_snapshots", _add_account_security_snapshots),
     (126, "add_account_twofa_attempts", _add_account_twofa_attempts),
+    (127, "add_chat_broadcast_spam_recovery", _add_chat_broadcast_spam_recovery),
 )
 
 

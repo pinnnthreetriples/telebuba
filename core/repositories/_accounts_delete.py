@@ -164,6 +164,7 @@ def _delete_account(account_id: str) -> None:
     )
     from core.repositories.chat_broadcast._tables import (  # noqa: PLC0415
         _chat_broadcast_accounts,
+        _chat_broadcast_spam_recovery,
     )
     from core.repositories.dialogues import dialogue_messages, dialogue_pairs  # noqa: PLC0415
     from core.repositories.masstagging._tables import (  # noqa: PLC0415
@@ -199,6 +200,13 @@ def _delete_account(account_id: str) -> None:
         connection.execute(
             delete(_chat_broadcast_accounts).where(
                 _chat_broadcast_accounts.c.account_id == account_id,
+            ),
+        )
+        # The spam-recovery mark has no FK (migration #127): a re-import under the same id
+        # would otherwise inherit its predecessor's quarantine or reduced caps.
+        connection.execute(
+            delete(_chat_broadcast_spam_recovery).where(
+                _chat_broadcast_spam_recovery.c.account_id == account_id,
             ),
         )
         # The masstagging roster FKs accounts; its day counters are the account's own.

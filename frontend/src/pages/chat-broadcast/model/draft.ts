@@ -56,6 +56,8 @@ export const DEFAULT_SETTINGS: Settings = {
   skip_errors: true,
   skip_deleted: true,
   max_consecutive_errors: 10,
+  spam_quarantine_hours: 24,
+  spam_recovery_days: 3,
 };
 
 export const MAX_MESSAGES = 10;
