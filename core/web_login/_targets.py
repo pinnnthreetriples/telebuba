@@ -79,6 +79,20 @@ _DRESS_TIMEOUT = 3.0
 # window for nothing. Workers get no retry: they are frozen one at a time on the path of
 # every page load and the whole browser is closed over them.
 _DRESS_RETRY_TIMEOUT = 10.0
+# A page ANOTHER page opened (a link with ``target=_blank``, ``window.open``) — @SpamBot's
+# "verify you are human" link to ``telegram.org/captcha`` is one. Measured on Chrome 148:
+# while such a target is paused on start it answers no ``Emulation`` command at all; the
+# commands wait in its queue until it is resumed. Awaited one by one before the resume,
+# they burned both deadlines above and the tab was closed or left frozen on "Loading...".
+# CDP runs one session's commands in the order they arrive, so such a page gets its whole
+# dressing SENT, then the resume, and only then are the answers awaited: every override is
+# ahead of the resume, so it is in place before the page runs a line. The price: a command
+# Chrome REFUSES no longer holds the page, whose resume is already queued behind it. The
+# first refusal closes the page at once (``gather`` raises without waiting for the rest);
+# what can run before the close lands is the start of its navigation, and that request
+# already carries the account's UA and languages from the launch flags.
+_OPENER = "openerId"
+_RESUME = "Runtime.runIfWaitingForDebugger"
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +176,7 @@ class TargetDriver:
         resume = bool(params.get("waitingForDebugger"))
         try:
             if kind == _PAGE:
-                await self._dress_page_with_retry(session_id)
+                resume = await self._dress_a_page(session_id, target_info, paused=resume)
                 page = session_id
             elif kind in _WORKER_TYPES:
                 await asyncio.wait_for(self._dress_worker(session_id), _DRESS_TIMEOUT)
@@ -236,17 +250,50 @@ class TargetDriver:
             logger.warning("Dressing a page target failed (%r); retrying once.", exc)
             await asyncio.wait_for(self._dress_page(session_id), _DRESS_RETRY_TIMEOUT)
 
-    async def _dress_page(self, session_id: str) -> None:
+    async def _dress_a_page(self, session_id: str, target_info: object, *, paused: bool) -> bool:
+        """Dress a page; return whether the caller still has to resume it.
+
+        A page another page opened sends its resume behind its overrides (see
+        :data:`_OPENER`), so nothing is left to resume; if that dressing then fails,
+        the caller closes the page.
+        """
+        if paused and _opened_by_a_page(target_info):
+            await self._dress_popup(session_id)
+            return False
+        await self._dress_page_with_retry(session_id)
+        return paused
+
+    async def _dress_popup(self, session_id: str) -> None:
+        """Dress a page another page opened: all of it sent, then the resume, then awaited.
+
+        Tasks created in order send in order: each writes its frame before it first yields,
+        and the socket's write lock queues the rest first-in, first-out. Any refusal or a
+        silence past the deadline raises, and the caller closes the page.
+        """
+        sends = [
+            *(asyncio.ensure_future(step(session_id)) for step in self._page_steps(session_id)),
+            asyncio.ensure_future(self._session.send_command(_RESUME, session_id=session_id)),
+        ]
+        try:
+            await asyncio.wait_for(asyncio.gather(*sends), _DRESS_RETRY_TIMEOUT)
+        finally:
+            for send in sends:
+                send.cancel()
+
+    def _page_steps(self, session_id: str) -> list[Callable[[str], Awaitable[object]]]:
         # Cascade first: a page's own dedicated workers attach through ITS session, so
         # auto-attach has to be armed there before the page runs and spawns them.
-        # Every CDP command is its own step, so a retry resumes after the last one that was
-        # acknowledged. One whose answer was merely late is sent again; the document-start
-        # scripts are guarded in the page (``_scripts.once``) so that cannot install twice.
-        steps = [
+        return [
             self._arm_workers,
             *(lambda _sid, step=step: step() for step in self._fingerprint_steps(session_id)),
             *(self._page_script(script) for script in self._page_scripts),
         ]
+
+    async def _dress_page(self, session_id: str) -> None:
+        # Every CDP command is its own step, so a retry resumes after the last one that was
+        # acknowledged. One whose answer was merely late is sent again; the document-start
+        # scripts are guarded in the page (``_scripts.once``) so that cannot install twice.
+        steps = self._page_steps(session_id)
         for index, step in enumerate(steps):
             if index < self._dressed_steps.get(session_id, 0):
                 continue
@@ -289,3 +336,10 @@ class TargetDriver:
         if isinstance(result, dict) and result.get("exceptionDetails"):
             msg = "The worker's identity script threw."
             raise CdpError(msg)
+
+
+def _opened_by_a_page(target_info: object) -> bool:
+    """True for a page another page opened: Chrome names the opener in its target info."""
+    if not isinstance(target_info, dict):
+        return False
+    return bool(cast("dict[str, object]", target_info).get(_OPENER))
