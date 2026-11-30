@@ -13,6 +13,12 @@ from __future__ import annotations
 
 import json
 import re
+
+# The dump is our own container's uiautomator output. ElementTree never loads external
+# entities, and expat 2.4.1+ (CPython 3.13 ships later) refuses entity bombs: the two
+# things defusedxml would add, so no extra dependency for it. Suppresses semgrep's
+# use-defused-xml rule (the full rulesets Nightly runs).
+# nosemgrep
 import xml.etree.ElementTree as ET  # nosec B405 - our own container's uiautomator output
 from functools import cache
 from typing import Literal, NamedTuple

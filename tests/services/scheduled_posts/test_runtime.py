@@ -15,7 +15,7 @@ from core.repositories import scheduled_posts as repo
 from schemas.scheduled_posts import SchedulePhotoRequest
 from schemas.telegram_actions import ActionResult
 from services import scheduled_posts
-from services.scheduled_posts import _dispatch
+from services.scheduled_posts import _dispatch, _runtime
 from tests.services.scheduled_posts.helpers import in_minutes, seed_account, stored_image
 
 if TYPE_CHECKING:
@@ -40,7 +40,12 @@ async def published(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[list[str]]
 
     monkeypatch.setattr(_dispatch, "execute", _execute)
     monkeypatch.setattr(_dispatch, "refresh_account_avatar", _no_refresh)
-    monkeypatch.setattr(settings.scheduled_posts, "min_lead_seconds", 0)
+    # The lead-time guard is off, not just at 0: at 0 it still refuses a run_at whose
+    # whole second is over when it is checked, and a run_at a test computed before
+    # storing the media and reading the account is, once a loaded run takes ~0.3 s
+    # for those. Any run_at the worker would still publish is accepted instead.
+    grace = settings.scheduled_posts.missed_grace_seconds
+    monkeypatch.setattr(settings.scheduled_posts, "min_lead_seconds", -grace)
     yield calls
     await scheduled_posts.shutdown_scheduled_posts()
 
@@ -170,7 +175,14 @@ async def test_shutdown_hands_a_post_waiting_on_pacing_back_to_the_queue(
         return await _state(second.post_id) == "processing"
 
     await _until(_second_claimed)
+    # Read once the cancelled worker has ended, not when shutdown returns: shutdown
+    # bounds its wait for it (`shutdown_drain_seconds`, 0.2 s here), and the hand-back
+    # is a thread write in the worker's cancel path that a loaded run can take longer
+    # for. A restart's recovery requeues what an expired wait leaves behind.
+    worker = _runtime._state.task
+    assert worker is not None
     await scheduled_posts.shutdown_scheduled_posts()
+    await asyncio.wait({worker})
 
     after = await repo.fetch_post(second.post_id)
     assert after is not None

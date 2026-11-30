@@ -151,16 +151,29 @@ async def test_a_failed_captcha_skips_the_chat(telegram: FakeTelegram) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_flooded_join_hands_the_chat_to_another_account(telegram: FakeTelegram) -> None:
+async def test_a_flooded_join_hands_the_chat_to_another_account(
+    telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch
+) -> None:
     campaign_id = await seed(accounts=("a1", "a2"), targets=("@alpha",), messages=("Hi",))
     telegram.join_answers[("a1", "alpha")] = [refused("flood_wait", flood_wait_seconds=500)]
+    # The rest is read as it is written: whether a1 is back before the run ends depends on
+    # how far the fake clock, moved by every sleeper, got while a2 joined and wrote.
+    rests: list[tuple[str, str]] = []
+    write_rest = repository.rest_account
+
+    async def record_rest(campaign: str, account_id: str, until_unix: int, reason: str) -> None:
+        rests.append((account_id, reason))
+        await write_rest(campaign, account_id, until_unix, reason)
+
+    monkeypatch.setattr(repository, "rest_account", record_rest)
 
     await run_to_end(campaign_id)
 
     assert ("a2", "alpha") in telegram.joins
     assert [s.account_id for s in telegram.sent] == ["a2"]
     roster = {r.account_id: r for r in await repository.list_roster(campaign_id)}
-    # It rested out Telegram's wait and came back; it never left the campaign.
-    assert (roster["a1"].state, roster["a1"].resting_until_unix) == ("active", None)
+    # It rested for Telegram's wait; it never left the campaign.
+    assert rests == [("a1", "flood_wait")]
+    assert roster["a1"].state == "active"
     [target] = await repository.list_targets(campaign_id)
     assert target.handed_from_account_id == "a1"

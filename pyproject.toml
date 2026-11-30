@@ -312,11 +312,17 @@ mutate_only_covered_lines = true
 #     JSON and reason ladder read by the i18n parity tests; only these leaves
 #     are copied, never the whole frontend/ tree (its node_modules/dist would
 #     balloon the mutation sandbox).
+#   - configs/ — the phone catalogue core.emulator builds its containers from
+#     (tests/core/emulator imports fail without it) and the custody manifest;
+#     docker/ — the net-gateway script and image contexts the emulator tests
+#     read; .github/workflows/ — custody.yml, a file the custody manifest lists.
+#     A directory, never a single nested file: mutmut copies a file with
+#     shutil.copy2, which does not create the parent directories.
 # Without this, pytest hits ModuleNotFoundError / FileNotFoundError / collects
 # zero tests inside mutants/ and mutmut aborts before testing a single mutant.
 # RULE: any new test that reads a repo file outside services/ or schemas/ must
 # add that path here, or the nightly mutation sweep breaks on the baseline run.
-also_copy = ["api", "core", "main.py", "tests", "tools", "conftest.py", "pyproject.toml", ".env.example", "frontend/src/shared/i18n", "frontend/src/shared/lib/log"]
+also_copy = ["api", "core", "main.py", "tests", "tools", "conftest.py", "pyproject.toml", ".env.example", "frontend/src/shared/i18n", "frontend/src/shared/lib/log", "configs", "docker", ".github/workflows"]
 # Drop the project addopts for the per-mutant runs: the strict --cov /
 # --cov-fail-under=90 gates would make every partial run exit non-zero and
 # corrupt mutmut's kill/survive signal. asyncio_mode / filterwarnings live in
