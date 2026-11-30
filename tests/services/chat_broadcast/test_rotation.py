@@ -63,7 +63,7 @@ async def test_with_every_account_resting_the_run_waits_instead_of_stalling(
 
 @pytest.mark.asyncio
 async def test_an_account_at_its_daily_limit_hands_even_joined_chats_to_one_with_room(
-    telegram: FakeTelegram,
+    telegram: FakeTelegram, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The case seen live: the limit is spent for hours, the chat it sits in must not wait."""
     campaign_id = await seed(
@@ -73,8 +73,19 @@ async def test_an_account_at_its_daily_limit_hands_even_joined_chats_to_one_with
         per_hour=50,
         per_day=1,
     )
-    # a2's own chat refuses it, so a2 has spent nothing of its day.
-    telegram.send_answers["a2"] = [refused(error_type="ChatWriteForbiddenError")]
+    # a2's own chat refuses it, so a2 has spent nothing of its day. Pinned to chat2: a
+    # per-account answer hit chat1 instead whenever the hand-over beat a2's own first send.
+    telegram.chat_send_answers[("a2", "chat2")] = [refused(error_type="ChatWriteForbiddenError")]
+    # The rest is read as it is written: the fake clock moves with every sleeper, a1's own
+    # rest slices included, so a slow run can see a1 sit its whole day out before it ends.
+    rests: list[tuple[str, int, str]] = []
+    write_rest = repository.rest_account
+
+    async def record_rest(campaign: str, account_id: str, until_unix: int, reason: str) -> None:
+        rests.append((account_id, until_unix, reason))
+        await write_rest(campaign, account_id, until_unix, reason)
+
+    monkeypatch.setattr(repository, "rest_account", record_rest)
 
     await run_to_end(campaign_id)
 
@@ -86,12 +97,10 @@ async def test_an_account_at_its_daily_limit_hands_even_joined_chats_to_one_with
         "a1",
     )
     assert [(s.account_id, s.text) for s in telegram.sent] == [("a1", "one"), ("a2", "two")]
-    roster = {r.account_id: r for r in await repository.list_roster(campaign_id)}
-    assert roster["a1"].rest_reason == "day_limit"
     journal = await repository.list_journal(campaign_id)
     first = next(row for row in journal if row.account_id == "a1")
-    # Back exactly when its one send of the day leaves the 24 h window.
-    assert roster["a1"].resting_until_unix == first.created_unix + 86_400
+    # Rested on its day limit, back exactly when its one send of the day leaves the window.
+    assert ("a1", first.created_unix + 86_400, "day_limit") in rests
 
 
 @pytest.mark.asyncio

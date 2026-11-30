@@ -85,6 +85,10 @@ class FakeTelegram:
     join_answers: dict[tuple[str, str], list[ActionResult]] = field(default_factory=dict)
     # account -> answers for its sends, consumed in order, then delivered.
     send_answers: dict[str, list[ActionResult]] = field(default_factory=dict)
+    # (account, join token) -> answers for that account's sends INTO that chat, consumed in
+    # order, then delivered: a refusal pinned to one chat, whichever chat the account
+    # happens to play first (a per-account queue hits whatever the scheduler gave it first).
+    chat_send_answers: dict[tuple[str, str], list[ActionResult]] = field(default_factory=dict)
     # Join tokens a resolve does not find yet (a pending request), and their kinds.
     hidden: set[str] = field(default_factory=set)
     kinds: dict[str, ChatKind] = field(default_factory=dict)
@@ -107,6 +111,8 @@ class FakeTelegram:
     # Fired once, after the first delivered message: lets a test act mid-run.
     after_first_send: asyncio.Event | None = None
     _next_id: int = 100
+    # chat id as sent -> the join token it was resolved from.
+    _tokens: dict[str, str] = field(default_factory=dict)
 
     async def execute(self, account_id: str, action: TelegramAction) -> ActionResult:
         if self.hold is not None:
@@ -147,6 +153,11 @@ class FakeTelegram:
         return answers.pop(0) if len(answers) > 1 else answers[0]
 
     def _send(self, account_id: str, record: Sent) -> ActionResult:
+        pinned = self.chat_send_answers.get((account_id, self._tokens.get(record.chat, "")))
+        if pinned:
+            answer = pinned.pop(0)
+            if answer.status != "ok":
+                return answer
         queue = self.send_answers.get(account_id)
         if queue:
             answer = queue.pop(0)
@@ -165,8 +176,10 @@ class FakeTelegram:
                 if action.target in self.hidden:
                     raise TelegramReadError(_NOT_FOUND)
                 kind: ChatKind = self.kinds.get(action.target, "megagroup")
+                chat_id = abs(hash(action.target)) % 10**9 + 1
+                self._tokens[str(chat_id)] = action.target
                 return ResolveChatResult(
-                    chat_id=abs(hash(action.target)) % 10**9 + 1,
+                    chat_id=chat_id,
                     kind=kind,
                     member=True if (account_id, action.target) in self.members else None,
                 )

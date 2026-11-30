@@ -171,6 +171,11 @@ async def test_a_crash_in_a_helper_task_is_logged_and_the_helper_starts_again(
     )
     # Held by another feature: the run keeps a claimer waiting for it.
     assert _account_owner.try_claim("a9", "warming", "w-1") is None
+    # The claimer's own give-up is not what this test is about, and it is a race here: the
+    # fake clock advances by every sleeper, so how many 60 s polls fit before the worker's
+    # next database answer (60 of them reach the give-up) depends on machine load. Given up,
+    # the claimer ends and the next pass legitimately starts it a third time.
+    monkeypatch.setattr(settings.chat_broadcast, "claim_give_up_seconds", 10**9)
     real = _recovery.watch_left_out
     calls: list[int] = []
 
