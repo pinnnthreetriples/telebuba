@@ -16,6 +16,14 @@ import os
 
 from hypothesis import HealthCheck, Verbosity, settings
 
+from tests._hermetic_env import drop_ambient_settings, ignore_dotenv
+
+# Before anything imports ``core.config``, which reads the shell once: the suite runs on the
+# defaults CI runs on, whatever ``<SECTION>__*`` variables the operator's shell exports
+# and whatever ``.env`` sits in this checkout or above it.
+drop_ambient_settings()
+ignore_dotenv()
+
 # Strict profile — default. Used locally and on push to main.
 settings.register_profile(
     "strict",
