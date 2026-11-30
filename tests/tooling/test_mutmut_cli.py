@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from dataclasses import dataclass
 from os import utime
 from typing import TYPE_CHECKING
@@ -9,6 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from tools.mutmut_cli import (
+    PRELOADED,
     prepare_pristine_copies_for_generation,
     repair_empty_generated_sources,
     restore_empty_source_copies,
@@ -160,3 +163,44 @@ def test_changed_fresh_copy_fails_before_generation(
 
     with pytest.raises(RuntimeError, match="changed during coverage"):
         prepare_pristine_copies_for_generation([source])
+
+
+# mutmut's reload, in a process of its own: snapshot, import, unload, import again, use.
+_RELOAD = """
+import sys
+from importlib import import_module
+
+for name in sys.argv[1:]:
+    import_module(name)
+snapshot = set(sys.modules)
+
+def use():
+    from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    ec.generate_private_key(ec.SECP256R1())
+    Fernet(Fernet.generate_key()).encrypt(b"session")
+
+use()
+for name in set(sys.modules) - snapshot:
+    del sys.modules[name]
+use()
+"""
+
+
+def _reload(*preloaded: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - this interpreter, a fixed script
+        [sys.executable, "-c", _RELOAD, *preloaded],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_cryptography_survives_mutmuts_reload_once_preloaded() -> None:
+    bare = _reload()
+    assert bare.returncode != 0, "the reload no longer breaks cryptography: drop its preload"
+    assert "EllipticCurve" in bare.stderr
+
+    preloaded = _reload(*PRELOADED)
+    assert preloaded.returncode == 0, preloaded.stderr

@@ -1,11 +1,14 @@
-"""Run mutmut 3.6 with Loguru loaded before its module snapshot.
+"""Run mutmut 3.6 with Loguru and cryptography loaded before its module snapshot.
 
 mutmut gathers coverage, unloads modules imported after its initial snapshot,
 then runs the baseline suite again. If Loguru is first imported by the tests,
 an ``enqueue=True`` handler can retain the old ``Message`` class while the
 module is re-imported. Multiprocessing then rejects records from the new class
-with a ``PicklingError``. Preloading Loguru keeps one class identity across both
-runs without changing production logging or excluding any test.
+with a ``PicklingError``. cryptography's compiled binding is never re-imported,
+so it keeps checking against the classes of the FIRST import: after the reload
+``ec.SECP256R1()`` is "not an EllipticCurve instance" and Fernet's AES-CBC is
+"not supported". Preloading both keeps one class identity across both runs
+without changing production code or excluding any test.
 """
 
 from __future__ import annotations
@@ -32,6 +35,19 @@ class _MutmutMain(Protocol):
     store_lines_covered_by_tests: Callable[[], None]
 
     def walk_mutatable_files(self) -> Iterator[Path]: ...
+
+
+# Every cryptography module the code under test imports (core.session_vault,
+# core.db_mirror, core.webauthn_passkey, core.emulator._transport), besides Loguru.
+PRELOADED = (
+    "loguru",
+    "cryptography.fernet",
+    "cryptography.x509",
+    "cryptography.x509.oid",
+    "cryptography.hazmat.primitives.hashes",
+    "cryptography.hazmat.primitives.serialization",
+    "cryptography.hazmat.primitives.asymmetric.ec",
+)
 
 
 def restore_empty_source_copies(source_paths: Iterable[Path]) -> tuple[Path, ...]:
@@ -119,8 +135,9 @@ def _install_generated_source_guard(mutmut_main: _MutmutMain) -> None:
 
 
 def main() -> None:
-    """Preload Loguru, then delegate to mutmut's pinned Click entry point."""
-    import_module("loguru")
+    """Preload ``PRELOADED``, then delegate to mutmut's pinned Click entry point."""
+    for name in PRELOADED:
+        import_module(name)
     mutmut_main = cast("_MutmutMain", import_module("mutmut.__main__"))
     _install_generated_source_guard(mutmut_main)
     mutmut_main.cli()

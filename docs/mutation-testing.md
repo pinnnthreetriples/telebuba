@@ -173,9 +173,12 @@ HYPOTHESIS_PROFILE=mutation MUTMUT_MAX_CHILDREN=4 PYTHONHASHSEED=0 TZ=UTC \
   uv run python tools/mutmut_cli.py run --max-children 4
 ```
 
-The wrapper preloads Loguru before mutmut 3.6 snapshots imported modules. This
-keeps Loguru's queued record class stable across mutmut's coverage/stats module
-reload. It also guards mutmut 3.6's generated-source lifecycle: before coverage
+The wrapper preloads Loguru and the cryptography modules the code imports
+(`PRELOADED`) before mutmut 3.6 snapshots imported modules. This keeps Loguru's
+queued record class stable across mutmut's coverage/stats module reload, and
+cryptography's Python classes the same ones its compiled binding checks against
+(re-imported, `ec.SECP256R1()` stops being an `EllipticCurve` and Fernet's
+AES-CBC stops being supported). It also guards mutmut 3.6's generated-source lifecycle: before coverage
 it restores any zero-length source copy and invalidates its stale metadata, and
 after parallel mutant generation it regenerates any remaining zero-length copy
 sequentially or fails explicitly. That guard intentionally wraps private mutmut
