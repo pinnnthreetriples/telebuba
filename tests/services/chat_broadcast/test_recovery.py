@@ -375,17 +375,22 @@ async def test_a_claim_stuck_on_another_features_lock_holds_up_neither_workers_n
     )
     assert _account_owner.try_claim("a9", "warming", "w-1") is None
     release = asyncio.Event()
+    held = asyncio.Event()
     holders: list[asyncio.Task[None]] = []
 
     async def hold_the_lock() -> None:
         async with account_lock("a9"):
+            held.set()
             await release.wait()
 
     async def free_it_and_lock_it() -> None:
-        # Warming lets go of a9 and, a moment later, holds its lifecycle lock for minutes.
+        # Warming lets go of a9 while it holds its lifecycle lock for minutes. The lock is
+        # taken FIRST: released before the holder task ran, a9 was free and unlocked for a
+        # few loop turns, and a claimer that came in between played a9 (CI, 2026-11-25).
         if not holders:
-            _account_owner.release("a9", "warming", "w-1")
             holders.append(asyncio.create_task(hold_the_lock()))
+            await held.wait()
+            _account_owner.release("a9", "warming", "w-1")
 
     _on_sleep(monkeypatch, free_it_and_lock_it)
     try:
