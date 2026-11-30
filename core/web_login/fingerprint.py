@@ -52,6 +52,8 @@ if TYPE_CHECKING:
 # Unmapped country, or one no proxy check could resolve. See the module docstring: a
 # zero offset claims no place, so nothing here can contradict the exit IP.
 _DEFAULT_LOCALE = ("Etc/UTC", "en-US")
+# Chrome's answer to ``Emulation.setLocaleOverride`` when the page's renderer already has one.
+_LOCALE_IN_EFFECT = "Another locale override is already in effect"
 
 # The browser this host will launch, learned OFFLINE from the installed binary before
 # the first window opens (``_discover_installed``) and refined from DevTools
@@ -364,6 +366,11 @@ def page_fingerprint_steps(
                 "Emulation.setLocaleOverride", {"locale": fp.locale}, session_id=session_id
             )
         except CdpError as exc:
+            if _LOCALE_IN_EFFECT in str(exc):
+                # The override is per renderer process, and a same-site tab can share its
+                # opener's. Every page of a window wears the same locale, so the one in
+                # effect is this window's own: the page is already dressed in it.
+                return
             raise LocaleRejectedError(fp.locale) from exc
 
     def _send(
