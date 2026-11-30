@@ -78,12 +78,14 @@ jobs:
   extended-hypothesis:
     name: pytest (Hypothesis extended)
     runs-on: ubuntu-latest
-    # Observed 224-401s. Deliberately looser than ci.yml's 10 minutes on the same
-    # suite, for two reasons: this one stays serial (see the run step), and 2000
-    # examples per property is a genuinely variable workload — a shrink on a rare
-    # counterexample legitimately takes longer than any run seen so far. 30
-    # minutes is ~4.5x the slowest recorded run.
-    timeout-minutes: 30
+    # Deliberately looser than ci.yml's 10 minutes on the same suite, for two
+    # reasons: this one stays serial (see the run step), and 2000 examples per
+    # property is a genuinely variable workload — a shrink on a rare
+    # counterexample legitimately takes longer than any run seen so far.
+    # Observed 224-401s until #674 built every database from nothing here
+    # (TELEBUBA_TEST_FRESH_DB below); since then one run took 21m57s and four
+    # were cut off at the old 30 minutes, 98% through. 60 minutes is ~2x that.
+    timeout-minutes: 60
     env:
       HYPOTHESIS_PROFILE: extended
       # Every test database built from nothing, not copied from the per-process template
