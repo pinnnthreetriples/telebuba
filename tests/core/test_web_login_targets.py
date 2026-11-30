@@ -346,3 +346,29 @@ async def test_first_page_session_raises_when_no_page_ever_attaches(
 
     with pytest.raises(CdpError):
         await _driver(session).first_page_session()
+
+
+@pytest.mark.asyncio
+async def test_a_page_whose_dressing_is_cut_short_by_aclose_is_never_resumed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Closing the driver mid-dressing must not let the half-dressed page run.
+
+    The cancellation passes the ``except`` (it is not a dressing failure) and lands in the
+    ``finally`` that resumes a paused target — which would run a page whose overrides never
+    finished, as the operator's real machine.
+    """
+    monkeypatch.setattr(_targets, "_DRESS_TIMEOUT", 5.0)
+    session = _Session(
+        events=[attached("P1", "page")], hang_methods=frozenset({"Emulation.setTimezoneOverride"})
+    )
+    driver = _driver(session)
+    driver.start()
+    for _ in range(100):
+        await asyncio.sleep(0.01)
+        if session.sent("Emulation.setUserAgentOverride"):
+            break
+
+    await driver.aclose()
+
+    assert session.sent(_RESUME) == []
