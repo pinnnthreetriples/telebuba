@@ -201,12 +201,22 @@ class TargetDriver:
             await self._close_target(target_info)
         finally:
             self._dressed_steps.pop(session_id, None)
-            if resume:
-                with suppress(CdpError, OSError):
-                    await self._session.send_command(
-                        "Runtime.runIfWaitingForDebugger", session_id=session_id
-                    )
+            await self._let_go(session_id, resume=resume)
         return page
+
+    async def _let_go(self, session_id: str, *, resume: bool) -> None:
+        """Resume a paused target, unless the driver is being cancelled.
+
+        A cancellation (``aclose`` while the window goes) is not a dressing failure, so it
+        passes the ``except`` above and lands here with ``resume`` still True — with the
+        page's overrides cut short. Resuming it would run that half-dressed page as the
+        operator's real machine; it stays paused instead, and goes with the window.
+        """
+        task = asyncio.current_task()
+        if not resume or (task is not None and task.cancelling()):
+            return
+        with suppress(CdpError, OSError):
+            await self._session.send_command(_RESUME, session_id=session_id)
 
     async def _close_target(self, target_info: object) -> None:
         """Close a page that could not be dressed; leave it paused if that fails too."""
