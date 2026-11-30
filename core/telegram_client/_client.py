@@ -296,6 +296,8 @@ def create_telegram_client(profile: TelegramClientProfile) -> TelegramClient:
         retry_delay=settings.telegram.retry_delay_seconds,
         request_retries=settings.telegram.request_retries,
         flood_sleep_threshold=settings.telegram.flood_sleep_threshold,
+        # Per-account logger under ``telethon``: its records name the account.
+        base_logger=f"telethon.{profile.account_id}",
         **proxy_option,
     )
     if mobile:
