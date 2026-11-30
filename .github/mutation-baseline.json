@@ -3448,7 +3448,10 @@
       "pyproject.toml",
       ".env.example",
       "frontend/src/shared/i18n",
-      "frontend/src/shared/lib/log"
+      "frontend/src/shared/lib/log",
+      "configs",
+      "docker",
+      ".github/workflows"
     ]
   },
   "stats": {
