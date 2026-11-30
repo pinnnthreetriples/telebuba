@@ -123,11 +123,19 @@ def _sentry_before_breadcrumb(crumb: dict[str, Any], _hint: dict[str, Any]) -> d
     return crumb
 
 
+_TELETHON_PREFIX = "telethon."
+
+
 class _RedactConsole(logging.Filter):
     """Redacts a record's text before the stderr handler formats it."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = redact_secrets(record.getMessage())
+        message = redact_secrets(record.getMessage())
+        if record.name.startswith(_TELETHON_PREFIX):
+            # The console format is the bare message, so a Telethon line (one logger per
+            # account, see ``create_telegram_client``) would not say whose it is.
+            message = f"{record.levelname} {record.name}: {message}"
+        record.msg = message
         record.args = None
         if record.exc_info:
             record.exc_text = redact_secrets(

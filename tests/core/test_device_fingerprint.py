@@ -389,6 +389,7 @@ def test_create_telegram_client_passes_device_profile(monkeypatch) -> None:
             "retry_delay": 2,
             "request_retries": 3,
             "flood_sleep_threshold": 0,
+            "base_logger": "telethon.account-3",
         },
     }
 
