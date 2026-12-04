@@ -237,7 +237,7 @@ _UPDATE_NOTICE = (
     "Telethon was updated: re-run this file, read the Telethon changelog for sessions/auth, "
     "then widen the bound in pyproject.toml - this is a custody change."
 )
-_TESTED_MINOR = (1, 45)
+_TESTED_MINOR = (1, 46)
 
 
 def _profile(tmp_path: Path, *, mobile: bool) -> TelegramClientProfile:
@@ -529,6 +529,6 @@ def test_the_installed_telethon_is_inside_the_tested_window() -> None:
     requirement = next(
         r for r in declared["project"]["dependencies"] if r.lower().startswith("telethon")
     )
-    assert requirement.replace(" ", "") == "telethon>=1.45.0,<1.46", (
+    assert requirement.replace(" ", "") == "telethon>=1.46.0,<1.47", (
         f"the Telethon requirement lost its upper bound ({requirement}): {_UPDATE_NOTICE}"
     )
