@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -197,6 +198,7 @@ async def test_no_more_accounts_send_at_once_than_allowed(
 ) -> None:
     in_flight = 0
     peak = 0
+    limit_reached = asyncio.Event()
 
     async def slow_execute(
         account_id: str,
@@ -207,6 +209,12 @@ async def test_no_more_accounts_send_at_once_than_allowed(
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
+        if in_flight >= concurrency:
+            limit_reached.set()
+        # Hold the send until the allowed number overlap, so a slow runner
+        # cannot finish the first send before the second one starts.
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(limit_reached.wait(), timeout=5)
         await asyncio.sleep(0.01)
         in_flight -= 1
         return ActionResult(status="ok", action_type=action.action_type, account_id=account_id)

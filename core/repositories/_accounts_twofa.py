@@ -299,15 +299,21 @@ async def list_verified_twofa_account_ids() -> set[str]:
     return await asyncio.to_thread(_list_verified_twofa_account_ids)
 
 
+# Sign-ins read the clock before they queue for the write, so a window another one opened a
+# moment ago may start a little after this ``now``. Only a start further ahead than this
+# means the clock ran ahead.
+_CLOCK_SKEW = timedelta(minutes=1)
+
+
 def _record_twofa_rejection(account_id: str, window_hours: float, now: datetime) -> int | None:
     cutoff = (now - timedelta(hours=window_hours)).isoformat()
     # One UPDATE decides "new window or same one" and counts, so two sign-ins that fail at the
     # same moment cannot both read the old count and write the same new one.
-    # A window start later than ``now`` (the clock ran ahead once) is an expired window.
+    # A window start well after ``now`` (the clock ran ahead once) is an expired window.
     fresh = (
         _accounts.c.twofa_rejected_since.is_(None)
         | (_accounts.c.twofa_rejected_since < cutoff)
-        | (_accounts.c.twofa_rejected_since > now.isoformat())
+        | (_accounts.c.twofa_rejected_since > (now + _CLOCK_SKEW).isoformat())
     )
     with _get_engine().begin() as connection:
         result = connection.execute(
@@ -355,7 +361,8 @@ def _remaining_twofa_attempts(
     if row is None or row[0] is None or row[1] is None:
         return max_rejections
     since = str(row[1])
-    if since < (now - timedelta(hours=window_hours)).isoformat() or since > now.isoformat():
+    ahead = (now + _CLOCK_SKEW).isoformat()
+    if since < (now - timedelta(hours=window_hours)).isoformat() or since > ahead:
         return max_rejections
     return max(0, max_rejections - int(row[0]))
 

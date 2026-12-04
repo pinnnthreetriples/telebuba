@@ -146,6 +146,14 @@ async def test_concurrent_rejections_of_two_accounts_do_not_mix() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_rejection_that_read_its_clock_a_moment_earlier_still_counts() -> None:
+    """Two sign-ins read the clock, then race for the write: the later reading may land first."""
+    await _open()
+    assert await _reject(_T0 + timedelta(microseconds=1)) == 1
+    assert await _reject(_T0) == 2
+
+
+@pytest.mark.asyncio
 async def test_exhaustion_is_journalled_exactly_once_under_concurrency(
     pinned: list[tuple[str, dict[str, Any]]],
 ) -> None:
