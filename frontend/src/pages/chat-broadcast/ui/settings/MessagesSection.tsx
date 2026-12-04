@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { uploadChatBroadcastPhotoMutation } from '@/entities/chat-broadcast';
+import type { AccountRead } from '@/shared/api';
 import {
   Badge,
   Button,
@@ -24,6 +25,7 @@ import type { Draft, MessageDraft, Settings } from '../../model/draft';
 import { emptyMessage, MAX_MESSAGES, MAX_REPEAT, VARIANTS } from '../../model/draft';
 import { filledMessages, roundSteps } from '../../model/preview';
 
+import { MessageText } from './MessageText';
 import { Eyebrow, Row } from './fields';
 
 function TextFate({ text, randomize }: { text: string; randomize: boolean }) {
@@ -242,6 +244,7 @@ function MessageCard({
   message,
   open,
   settings,
+  accounts,
   onToggle,
   onChange,
   onDelete,
@@ -250,6 +253,7 @@ function MessageCard({
   message: MessageDraft;
   open: boolean;
   settings: Settings;
+  accounts: AccountRead[];
   onToggle: () => void;
   onChange: (next: MessageDraft) => void;
   onDelete: () => void;
@@ -346,15 +350,7 @@ function MessageCard({
             </>
           ) : (
             <>
-              <Textarea
-                size="sm"
-                value={message.text}
-                placeholder={t('chatBroadcast.settings.messages.textPlaceholder')}
-                aria-label={t('chatBroadcast.settings.messages.textLabel')}
-                onChange={(event) => {
-                  onChange({ ...message, text: event.target.value });
-                }}
-              />
+              <MessageText message={message} accounts={accounts} onChange={onChange} />
               <TextFate text={message.text} randomize={randomize} />
               <PhotoPicker message={message} onChange={onChange} />
             </>
@@ -373,12 +369,14 @@ function MessageCard({
 
 export function MessagesSection({
   draft,
+  accounts,
   onPatch,
   onMessages,
 }: {
   draft: Draft;
+  accounts: AccountRead[];
   onPatch: (next: Partial<Settings>) => void;
-  onMessages: (next: MessageDraft[]) => void;
+  onMessages: (next: MessageDraft[] | ((current: MessageDraft[]) => MessageDraft[])) => void;
 }) {
   const { t } = useTranslation();
   const { settings, messages } = draft;
@@ -449,11 +447,13 @@ export function MessagesSection({
             message={message}
             open={openId === message.id}
             settings={settings}
+            accounts={accounts}
             onToggle={() => {
               setOpenId((current) => (current === message.id ? null : message.id));
             }}
             onChange={(next) => {
-              onMessages(messages.map((item) => (item.id === next.id ? next : item)));
+              // Against the latest list: an import resolves long after this render.
+              onMessages((current) => current.map((item) => (item.id === next.id ? next : item)));
             }}
             onDelete={() => {
               onMessages(messages.filter((item) => item.id !== message.id));

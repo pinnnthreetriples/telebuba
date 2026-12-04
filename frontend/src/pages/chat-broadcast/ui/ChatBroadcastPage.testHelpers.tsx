@@ -47,6 +47,10 @@ export type Api = {
   collections: ChatCollection[];
   // A refusal the next PUT, POST /start or POST /targets/action answers with.
   refuse: { path: string; status: number; code: string } | null;
+  // What POST /custom-emoji/import answers with.
+  emojiImport: { status: number; body: unknown };
+  // When set, the import's answer waits for it: a request left pending on purpose.
+  emojiImportGate: Promise<void> | null;
 };
 
 export function routeApi(over: Partial<Api> = {}): Api {
@@ -56,6 +60,8 @@ export function routeApi(over: Partial<Api> = {}): Api {
     settings: SETTINGS_READ,
     collections: [],
     refuse: null,
+    emojiImport: { status: 200, body: { text: '', count: 0 } },
+    emojiImportGate: null,
     ...over,
   };
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -67,6 +73,10 @@ export function routeApi(over: Partial<Api> = {}): Api {
         { error: { code: 'conflict', message: api.refuse.code } },
         api.refuse.status,
       );
+    }
+    if (path === '/api/v1/chat-broadcast/custom-emoji/import') {
+      await api.emojiImportGate;
+      return jsonResponse(api.emojiImport.body, api.emojiImport.status);
     }
     if (path === '/api/v1/accounts') return jsonResponse({ items: FLEET, next_cursor: null });
     if (path === '/api/v1/logs/count') return jsonResponse({ matching: 12 });

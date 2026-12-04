@@ -2338,6 +2338,38 @@ export type ChatBroadcastCreate = {
 };
 
 /**
+ * ChatBroadcastEmojiImport
+ *
+ * The post's text with each Premium emoji as a ``<tg-emoji>`` tag, and how many there are.
+ */
+export type ChatBroadcastEmojiImport = {
+  /**
+   * Text
+   */
+  text: string;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * ChatBroadcastEmojiImportRequest
+ *
+ * A link to a post with Premium emoji, read with one of the campaign's accounts.
+ */
+export type ChatBroadcastEmojiImportRequest = {
+  /**
+   * Link
+   */
+  link: string;
+  /**
+   * Account Id
+   */
+  account_id: string;
+};
+
+/**
  * ChatBroadcastHistoryEntry
  */
 export type ChatBroadcastHistoryEntry = {
@@ -19885,6 +19917,45 @@ export type ResolveChatBroadcastTargetsResponses = {
 
 export type ResolveChatBroadcastTargetsResponse =
   ResolveChatBroadcastTargetsResponses[keyof ResolveChatBroadcastTargetsResponses];
+
+export type ImportChatBroadcastCustomEmojiData = {
+  body: ChatBroadcastEmojiImportRequest;
+  path?: never;
+  query?: never;
+  url: '/api/v1/chat-broadcast/custom-emoji/import';
+};
+
+export type ImportChatBroadcastCustomEmojiErrors = {
+  /**
+   * Bad request, or Telegram refused the action
+   */
+  400: ErrorEnvelope;
+  /**
+   * Not authenticated
+   */
+  401: ErrorEnvelope;
+  /**
+   * Request validation failed
+   */
+  422: ErrorEnvelope;
+  /**
+   * Internal server error
+   */
+  500: ErrorEnvelope;
+};
+
+export type ImportChatBroadcastCustomEmojiError =
+  ImportChatBroadcastCustomEmojiErrors[keyof ImportChatBroadcastCustomEmojiErrors];
+
+export type ImportChatBroadcastCustomEmojiResponses = {
+  /**
+   * Successful Response
+   */
+  200: ChatBroadcastEmojiImport;
+};
+
+export type ImportChatBroadcastCustomEmojiResponse =
+  ImportChatBroadcastCustomEmojiResponses[keyof ImportChatBroadcastCustomEmojiResponses];
 
 export type ListChatBroadcastOwnChatsData = {
   body?: never;

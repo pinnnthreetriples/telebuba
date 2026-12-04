@@ -26,6 +26,7 @@ from core.gemini import generate_text as _generate_text
 from core.openai import generate_text_deepseek as _generate_text_deepseek
 from core.telegram_client import execute as _gateway_execute
 from core.telegram_client import execute_read as _gateway_execute_read
+from core.telegram_client import read_message_custom_emoji as _gateway_read_message_custom_emoji
 from services.pacing import await_send_slot
 
 if TYPE_CHECKING:
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     from schemas.gemini import GeminiRequest, GeminiResult
     from schemas.spam_status import SpamStatusKind
     from schemas.telegram_actions import ActionResult, TelegramAction, TelegramReadAction
+    from schemas.telegram_actions_broadcast import MessageCustomEmojiResult
     from services.neurocomment.challenge import ChallengeOutcome
 
 logger = logging.getLogger(__name__)
@@ -90,6 +92,16 @@ async def execute_read(account_id: str, action: TelegramReadAction) -> BaseModel
         result = await _gateway_execute_read(account_id, action)
         assert_live_run()
         return result
+
+
+async def read_message_custom_emoji(
+    account_id: str, channel: str, message_id: int
+) -> MessageCustomEmojiResult:
+    """One message's text and Premium-emoji spans, read under the account's lock."""
+    from services.warming import account_lock  # noqa: PLC0415 - avoids an import cycle
+
+    async with account_lock(account_id):
+        return await _gateway_read_message_custom_emoji(account_id, channel, message_id)
 
 
 async def generate_text(request: GeminiRequest) -> GeminiResult:
@@ -194,6 +206,7 @@ __all__ = [
     "generate_text_deepseek",
     "known_spam_status",
     "now",
+    "read_message_custom_emoji",
     "rng",
     "run_scope",
     "sleep",

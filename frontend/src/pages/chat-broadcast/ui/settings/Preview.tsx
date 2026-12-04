@@ -8,6 +8,7 @@ import { AccountAvatar, accountDisplayName } from '@/entities/account';
 import type { AccountRead } from '@/shared/api';
 import { Badge, Button, Icon, IconButton, Modal, Notice, ProgressBar } from '@/shared/ui';
 
+import { pieces } from '../../model/customEmoji';
 import type { Draft } from '../../model/draft';
 import type { Block, Step, StepTone } from '../../model/preview';
 import { buildBlocks, roundSteps, roundsOf, upToOf, warningsOf } from '../../model/preview';
@@ -20,6 +21,27 @@ const DOT: Record<StepTone, string> = {
   msg: 'bg-action-primary text-on-fill',
   done: 'bg-success-tint text-success-deep',
 };
+
+// The text as a chat would show it: a premium emoji is its fallback emoji, marked so the
+// operator can tell it from a plain one — never the raw tag.
+function BubbleText({ text }: { text: string }) {
+  const { t } = useTranslation();
+  return pieces(text).map((piece, index) =>
+    piece.emojiId === null ? (
+      <span key={`${String(index)}-text`}>{piece.text}</span>
+    ) : (
+      <span
+        key={`${String(index)}-${piece.emojiId}`}
+        role="img"
+        aria-label={t('chatBroadcast.preview.premiumEmoji')}
+        title={t('chatBroadcast.preview.premiumEmoji')}
+        className="rounded-md bg-info-tint px-1"
+      >
+        {piece.text}
+      </span>
+    ),
+  );
+}
 
 function Bubble({
   bubble,
@@ -49,7 +71,9 @@ function Bubble({
               {t('chatBroadcast.preview.forwarded')}
             </div>
           ) : null}
-          <div className="text-body">{bubble.text || '—'}</div>
+          <div className="text-body">
+            {bubble.text === '' ? '—' : <BubbleText text={bubble.text} />}
+          </div>
           <div className="mt-1 text-right type-small tabular-nums">{time}</div>
         </div>
       </div>

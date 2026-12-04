@@ -19,6 +19,7 @@ to keep each file small:
 - ``_read_chat`` — chat resolve + read-by-id (the per-account chat id lives here)
 - ``_read_rights`` — the write-rights read, split out of ``_read`` for its size
 - ``_copy_media`` — media copy (never a forward) with one stale-reference retry
+- ``_read_message_emoji`` — one message's text and Premium-emoji spans (chat-broadcast importer)
 - ``_read_post_image`` — in-memory fetch of a channel post's photo (vision path)
 - ``_listener``— standing NewMessage subscription → typed NewPostEvent callback
 - ``_media``   — profile photo / story / music actions
@@ -113,6 +114,7 @@ from core.telegram_client._read import (
     execute_read,
     execute_read_many,
 )
+from core.telegram_client._read_message_emoji import read_message_custom_emoji
 from core.telegram_client._read_post_image import download_post_image
 from core.telegram_client._rekey import RekeyGatewayError, rekey_session
 from core.telegram_client._rekey_files import ASIDE_SUFFIX as REKEY_ASIDE_SUFFIX
@@ -184,6 +186,7 @@ __all__ = [
     "prepare_telegram_client_profile",
     "read_account_sessions",
     "read_history",
+    "read_message_custom_emoji",
     "read_qr_login",
     "read_spambot_history",
     "refresh_account_avatar",

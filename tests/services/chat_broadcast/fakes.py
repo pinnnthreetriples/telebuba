@@ -73,6 +73,7 @@ class Sent:
     photo: bool = False
     post: tuple[str, int] | None = None
     typing: float = 0.0
+    custom_emoji: list[tuple[int, int, int]] = field(default_factory=list)
 
 
 @dataclass
@@ -137,6 +138,7 @@ class FakeTelegram:
                     action.text,
                     photo=action.photo is not None,
                     typing=action.typing_seconds,
+                    custom_emoji=[(e.offset, e.length, e.document_id) for e in action.custom_emoji],
                 )
                 return self._send(account_id, record)
             case BroadcastForwardPost():

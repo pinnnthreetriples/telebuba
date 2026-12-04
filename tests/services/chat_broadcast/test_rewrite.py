@@ -157,3 +157,125 @@ async def test_ai_first_message_falls_back_to_the_template(
     await run_to_end(campaign_id)
 
     assert telegram.texts() == ["Hi @alpha"]
+
+
+_TAG = '<tg-emoji emoji-id="5368324170671202286">👍</tg-emoji>'
+_OTHER = '<tg-emoji emoji-id="777">🔥</tg-emoji>'
+
+
+@pytest.mark.asyncio
+async def test_a_rewrite_that_keeps_the_premium_emoji_goes_out_with_them(
+    telegram: FakeTelegram, llm: Llm
+) -> None:
+    llm.answers.append(f"Bots for hire {_TAG} write @boss")
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha",),
+        messages=(f"We make bots {_TAG} DM @boss",),
+        randomize=True,
+    )
+
+    await run_to_end(campaign_id)
+
+    assert telegram.texts() == ["Bots for hire 👍 write @boss"]
+    assert telegram.sent[0].custom_emoji == [(14, 2, 5368324170671202286)]
+    assert "<tg-emoji" in llm.prompts[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Bots for hire 👍 write @boss",  # dropped the tag
+        f"Bots {_TAG}{_OTHER} write @boss",  # invented one
+        f"Bots {_TAG} {_TAG} write @boss",  # doubled one
+        'Bots <tg-emoji emoji-id="5368324170671202286">👍 write @boss',  # broke one
+        'Bots <tg-emoji emoji-id="5368324170671202286">🔥</tg-emoji> write @boss',  # new fallback
+    ],
+)
+async def test_a_rewrite_that_breaks_the_premium_emoji_sends_the_original(
+    telegram: FakeTelegram, llm: Llm, answer: str
+) -> None:
+    llm.answers.append(answer)
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha",),
+        messages=(f"We make bots {_TAG} DM @boss",),
+        randomize=True,
+    )
+
+    await run_to_end(campaign_id)
+
+    assert telegram.texts() == ["We make bots 👍 DM @boss"]
+    assert telegram.sent[0].custom_emoji == [(13, 2, 5368324170671202286)]
+
+
+@pytest.mark.asyncio
+async def test_a_rewrite_is_measured_on_the_plain_text(telegram: FakeTelegram, llm: Llm) -> None:
+    # 50 tags are ~2000 raw characters, far past the growth ceiling; as plain text they
+    # are 50 characters, which is fine.
+    tags = "".join(f'<tg-emoji emoji-id="{n}">👍</tg-emoji>' for n in range(1, 51))
+    llm.answers.append("Hi " + tags)
+    campaign_id = await seed(
+        accounts=("a1",), targets=("@alpha",), messages=("Hello " + tags,), randomize=True
+    )
+
+    await run_to_end(campaign_id)
+
+    assert telegram.texts() == ["Hi " + "👍" * 50]
+    assert len(telegram.sent[0].custom_emoji) == 50
+
+
+@pytest.mark.asyncio
+async def test_ai_first_message_may_use_the_brief_emoji_but_not_invent_any(
+    telegram: FakeTelegram, llm: Llm
+) -> None:
+    llm.answers.extend([f"Hi folks {_TAG}", f"Hi folks {_OTHER}"])
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha",),
+        messages=("fallback", "Second"),
+        first_message="ai",
+        ai_brief=f"We build bots {_TAG}",
+    )
+
+    await run_to_end(campaign_id)
+
+    assert telegram.texts() == ["Hi folks 👍", "Second"]
+    assert telegram.sent[0].custom_emoji == [(9, 2, 5368324170671202286)]
+
+
+@pytest.mark.asyncio
+async def test_ai_first_message_with_an_invented_emoji_falls_back(
+    telegram: FakeTelegram, llm: Llm
+) -> None:
+    llm.answers.append(f"Hi folks {_OTHER}")
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha",),
+        messages=("fallback",),
+        first_message="ai",
+        ai_brief=f"We build bots {_TAG}",
+    )
+
+    await run_to_end(campaign_id)
+
+    assert telegram.texts() == ["fallback"]
+
+
+@pytest.mark.asyncio
+async def test_ai_first_message_with_the_brief_id_and_another_fallback_falls_back(
+    telegram: FakeTelegram, llm: Llm
+) -> None:
+    llm.answers.append('Hi <tg-emoji emoji-id="5368324170671202286">🔥</tg-emoji>')
+    campaign_id = await seed(
+        accounts=("a1",),
+        targets=("@alpha",),
+        messages=("fallback",),
+        first_message="ai",
+        ai_brief=f"We build bots {_TAG}",
+    )
+
+    await run_to_end(campaign_id)
+
+    assert telegram.texts() == ["fallback"]

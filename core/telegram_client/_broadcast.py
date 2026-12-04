@@ -17,7 +17,7 @@ from telethon.tl.functions.chatlists import (
     CheckChatlistInviteRequest,
     JoinChatlistInviteRequest,
 )
-from telethon.tl.types import Channel, Chat
+from telethon.tl.types import Channel, Chat, MessageEntityCustomEmoji, TypeMessageEntity
 from telethon.tl.types.chatlists import ChatlistInviteAlready
 
 from core.channel_tokens import loggable_folder, loggable_ref
@@ -70,7 +70,13 @@ def broadcast_log_extra(action: TelegramAction) -> dict[str, object]:
     """
     match action:
         case BroadcastSendMessage():
-            return {"chat": loggable_ref(action.chat), "has_photo": action.photo is not None}
+            extra: dict[str, object] = {
+                "chat": loggable_ref(action.chat),
+                "has_photo": action.photo is not None,
+            }
+            if action.custom_emoji:
+                extra["custom_emoji"] = len(action.custom_emoji)  # a count, never ids
+            return extra
         case BroadcastForwardPost():
             return {
                 "chat": loggable_ref(action.chat),
@@ -88,12 +94,26 @@ async def _send(client: TelegramClient, action: BroadcastSendMessage) -> int | N
     if action.typing_seconds > 0:
         async with client.action(peer, "typing"):  # ty: ignore[invalid-context-manager]
             await asyncio.sleep(action.typing_seconds)
-    if action.photo is None:
-        message = await client.send_message(peer, action.text)
-    else:
-        message = await client.send_file(
-            peer, _named_bytes(action.photo_name, action.photo), caption=action.text
+    # Only when there are Premium emoji: a plain send stays exactly what it was.
+    entities: list[TypeMessageEntity] = [
+        MessageEntityCustomEmoji(
+            offset=item.offset, length=item.length, document_id=item.document_id
         )
+        for item in action.custom_emoji
+    ]
+    if action.photo is None:
+        if entities:
+            message = await client.send_message(peer, action.text, formatting_entities=entities)
+        else:
+            message = await client.send_message(peer, action.text)
+    else:
+        photo = _named_bytes(action.photo_name, action.photo)
+        if entities:
+            message = await client.send_file(
+                peer, photo, caption=action.text, formatting_entities=entities
+            )
+        else:
+            message = await client.send_file(peer, photo, caption=action.text)
     return sent_message_id(message)
 
 

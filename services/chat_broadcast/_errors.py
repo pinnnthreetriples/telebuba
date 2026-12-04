@@ -27,6 +27,12 @@ ACCOUNT_NOT_IN_CAMPAIGN: ChatBroadcastRefusalCode = "account_not_in_campaign"
 MEDIA_INVALID: ChatBroadcastRefusalCode = "media_invalid"
 MEDIA_TOO_LARGE: ChatBroadcastRefusalCode = "media_too_large"
 CAPTION_TOO_LONG: ChatBroadcastRefusalCode = "caption_too_long"
+TEXT_TOO_LONG: ChatBroadcastRefusalCode = "text_too_long"
+INVALID_CUSTOM_EMOJI: ChatBroadcastRefusalCode = "invalid_custom_emoji"
+TOO_MANY_CUSTOM_EMOJI: ChatBroadcastRefusalCode = "too_many_custom_emoji"
+POST_UNAVAILABLE: ChatBroadcastRefusalCode = "post_unavailable"
+POST_FLOOD_WAIT: ChatBroadcastRefusalCode = "post_flood_wait"
+ACCOUNT_UNAVAILABLE: ChatBroadcastRefusalCode = "account_unavailable"
 COLLECTION_NAME_TAKEN: ChatBroadcastRefusalCode = "collection_name_taken"
 
 

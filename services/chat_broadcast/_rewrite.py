@@ -9,6 +9,7 @@ word the warming filter forbids, balloon the text — rather than ask it nicely.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import TYPE_CHECKING, Final
 
 from core.config import settings
@@ -16,7 +17,7 @@ from core.db import load_warming_settings
 from core.logging import log_event
 from services import content
 from services._text_llm import text_llm
-from services.chat_broadcast import _seams, _state
+from services.chat_broadcast import _seams, _state, custom_emoji
 from services.chat_broadcast.links import render
 
 if TYPE_CHECKING:
@@ -32,7 +33,8 @@ _MIN_CEILING: Final = 200
 
 _REWRITE_PROMPT: Final = (
     "Rewrite this Telegram group chat message in different words. Keep its meaning, "
-    "tone and language, and keep every link, @mention and emoji exactly as written. "
+    "tone and language, and keep every link, @mention and emoji exactly as written, "
+    "including every <tg-emoji ...>...</tg-emoji> tag character for character. "
     "Add nothing of your own and no new links. Answer with the new message text alone, "
     "no quotes around it.\n\nMessage:\n{text}"
 )
@@ -60,7 +62,7 @@ async def compose(
         prompt = _FIRST_PROMPT.format(
             title=target.title or target.raw, brief=ctx.settings.ai_brief.strip()
         )
-        written = await _ask(ctx, prompt, keep=ctx.settings.ai_brief, limit=limit)
+        written = await _ask(ctx, prompt, keep=ctx.settings.ai_brief, limit=limit, exact_tags=False)
         return (written, True) if written else (base, False)
     rewrite = ctx.settings.first_message == "template" and ctx.settings.randomize and base.strip()
     if rewrite:
@@ -70,7 +72,9 @@ async def compose(
     return base, False
 
 
-async def _ask(ctx: RunContext, prompt: str, *, keep: str, limit: int) -> str | None:
+async def _ask(
+    ctx: RunContext, prompt: str, *, keep: str, limit: int, exact_tags: bool = True
+) -> str | None:
     llm = text_llm(await load_warming_settings())
     if not llm.api_key:
         return await _fallback(ctx, "no_key")
@@ -84,18 +88,36 @@ async def _ask(ctx: RunContext, prompt: str, *, keep: str, limit: int) -> str | 
     if result.status != "ok" or not result.text:
         return await _fallback(ctx, "provider_error")
     written = result.text.strip().strip(_QUOTES).strip()
-    if not _acceptable(written, keep=keep, limit=limit):
+    if not _acceptable(written, keep=keep, limit=limit, exact_tags=exact_tags):
         return await _fallback(ctx, "rejected")
     return written
 
 
-def _acceptable(written: str, *, keep: str, limit: int) -> bool:
-    if not written or len(written) > limit:
+def _tags_kept(written: str, keep: str, *, exact: bool) -> bool:
+    """Premium emoji tags: none broken, none invented; the rewrite also keeps every one.
+
+    A tag is its (id, fallback) pair: the same id with another fallback is a different tag.
+    """
+    if custom_emoji.malformed(written):
         return False
-    ceiling = max(_MIN_CEILING, int(len(keep) * settings.chat_broadcast.rewrite_max_growth))
-    if len(written) > ceiling:
+    have, wanted = Counter(custom_emoji.tag_pairs(written)), Counter(custom_emoji.tag_pairs(keep))
+    return have == wanted if exact else not have - wanted
+
+
+def _acceptable(written: str, *, keep: str, limit: int, exact_tags: bool = True) -> bool:
+    # Lengths and words are judged on the plain text: the tags are not what the chat sees.
+    plain = custom_emoji.plain_text(written)
+    if not plain or len(plain) > limit:
         return False
-    if content.has_forbidden_word(written, settings.warming.content_forbidden_words):
+    ceiling = max(
+        _MIN_CEILING,
+        int(len(custom_emoji.plain_text(keep)) * settings.chat_broadcast.rewrite_max_growth),
+    )
+    if len(plain) > ceiling:
+        return False
+    if content.has_forbidden_word(plain, settings.warming.content_forbidden_words):
+        return False
+    if not _tags_kept(written, keep, exact=exact_tags):
         return False
     wanted = {token.lower() for token in _KEEP_RE.findall(keep)}
     found = {token.lower() for token in _KEEP_RE.findall(written)}

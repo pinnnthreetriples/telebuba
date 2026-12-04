@@ -17,7 +17,7 @@ from core.repositories import chat_broadcast as repository
 from schemas.chat_broadcast_records import JournalKey
 from schemas.telegram_actions import BroadcastForwardPost, BroadcastSendMessage
 from services import pacing
-from services.chat_broadcast import _moves, _rewrite, _rotation, _seams, _state
+from services.chat_broadcast import _moves, _rewrite, _rotation, _seams, _state, custom_emoji
 from services.chat_broadcast._verdicts import classify_send
 from services.chat_broadcast.links import parse_post
 
@@ -77,7 +77,7 @@ def _kind(message: ChatBroadcastMessage) -> ChatBroadcastJournalKind:
 async def _action(
     ctx: RunContext, step: int, message: ChatBroadcastMessage, target: TargetRecord
 ) -> tuple[TelegramAction | None, str, bool]:
-    """The write for one step, with the text that goes into the journal."""
+    """The write for one step, with the text that goes into the journal (the plain text)."""
     chat = str(target.peer_id) if target.peer_id else (target.username or target.raw)
     if message.kind == "post":
         post = parse_post(message.post)
@@ -88,7 +88,12 @@ async def _action(
             message.post,
             False,
         )
-    text, rewritten = await _rewrite.compose(ctx, step, message, target)
+    composed, rewritten = await _rewrite.compose(ctx, step, message, target)
+    # The chat, the typing time and the journal all see the PLAIN text; the Premium emoji
+    # travel beside it as spans.
+    text, spans = custom_emoji.strip_tags(composed)
+    # The schema refuses over 100 spans; the text is plain already, so extras just go unshown.
+    spans = spans[: custom_emoji.MAX_CUSTOM_EMOJI]
     photo = ctx.photos.get(message.photo.media_id) if message.photo is not None else None
     if not text.strip() and photo is None:
         return None, text, rewritten
@@ -98,6 +103,7 @@ async def _action(
         photo=photo,
         photo_name=message.photo.name if message.photo is not None else "photo.jpg",
         typing_seconds=_typing_seconds(ctx, text),
+        custom_emoji=spans,
     )
     return action, text, rewritten
 

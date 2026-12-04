@@ -61,8 +61,13 @@ export function SettingsDialog({
   const patch = (next: Partial<Settings>) => {
     setDraft((current) => ({ ...current, settings: { ...current.settings, ...next } }));
   };
-  const setMessages = (messages: MessageDraft[]) => {
-    setDraft((current) => ({ ...current, messages }));
+  // An update may be a function of the latest messages: an import that finishes later
+  // must apply to what the draft says THEN, not to the list as it was at the click.
+  const setMessages = (next: MessageDraft[] | ((current: MessageDraft[]) => MessageDraft[])) => {
+    setDraft((current) => ({
+      ...current,
+      messages: typeof next === 'function' ? next(current.messages) : next,
+    }));
   };
 
   const confirm = () => {
@@ -127,7 +132,12 @@ export function SettingsDialog({
                 fleet={fleet}
                 onPatch={patch}
               />
-              <MessagesSection draft={draft} onPatch={patch} onMessages={setMessages} />
+              <MessagesSection
+                draft={draft}
+                accounts={chosen}
+                onPatch={patch}
+                onMessages={setMessages}
+              />
               <PaceSection settings={draft.settings} onPatch={patch} />
             </div>
           </fieldset>
