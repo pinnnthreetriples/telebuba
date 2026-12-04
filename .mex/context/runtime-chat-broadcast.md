@@ -1,7 +1,7 @@
 ---
 name: runtime-chat-broadcast
 description: Chat broadcast campaigns, joins into lists, chains, rounds and the board by chat.
-last_updated: 2026-11-30
+last_updated: 2026-12-04
 edges:
   - target: context/runtime-neuroshilling.md
     condition: the run lifecycle it copies, or the account-ownership registry
@@ -45,6 +45,10 @@ neuroshilling's (claim, run id, fenced seams, journal, restart resume).
 - Joins spend the fleet's one join budget under the shared join lock. An account already
   inside a chat never joins it again; a rejected join request cannot be told from a
   pending one, so a request ends by the operator's timeout.
+- A message text stores premium emoji as `<tg-emoji emoji-id="…">👍</tg-emoji>`, one grammar
+  in `services/chat_broadcast/custom_emoji.py` and `model/customEmoji.ts`. The settings field
+  shows each tag as a non-editable emoji chip (`EmojiTextField`); the operator never edits
+  raw tags, and copy/paste inside the field carries them.
 - The AI rewrite is an embellishment, never a gate: any failure or unsafe answer sends
   the operator's text.
 - An account Telegram stops is rested, not lost (`services/chat_broadcast/_rotation.py`):
