@@ -1,4 +1,4 @@
-// «Премиум-эмодзи из поста»: the operator cannot type emoji ids by hand, so they paste a
+// «Взять эмодзи из поста»: the operator cannot type emoji ids by hand, so they paste a
 // link to a message that has some and get its text back with <tg-emoji> tags, which the
 // editor inserts at the caret. The read goes through the first account of the campaign.
 import { useMutation } from '@tanstack/react-query';
@@ -76,6 +76,9 @@ export function EmojiImport({
           <span className="type-small">{t('chatBroadcast.settings.messages.emojiNoAccount')}</span>
         ) : null}
       </div>
+      {open ? (
+        <p className="type-small">{t('chatBroadcast.settings.messages.emojiHowTo')}</p>
+      ) : null}
       {open ? (
         <form
           id={formId}
