@@ -20896,6 +20896,96 @@
         }
       }
     },
+    "/api/v1/chat-broadcast/custom-emoji/import": {
+      "post": {
+        "tags": [
+          "chat_broadcast"
+        ],
+        "summary": "Import Custom Emoji",
+        "description": "A post's text with its Premium emoji as ``<tg-emoji>`` tags, read with one account.\n\n400: ``invalid_post_link``, ``account_not_found``, ``post_unavailable`` (the account\ncannot see that message), ``post_flood_wait``, ``account_unavailable`` (session, proxy or\nconnection) or ``text_too_long``. No emoji in the post\nstill answers 200 with ``count`` 0.",
+        "operationId": "importChatBroadcastCustomEmoji",
+        "parameters": [
+          {
+            "name": "tb_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tb Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatBroadcastEmojiImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatBroadcastEmojiImport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request, or Telegram refused the action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chat-broadcast/own-chats": {
       "get": {
         "tags": [
@@ -30241,6 +30331,50 @@
         ],
         "title": "ChatBroadcastCreate"
       },
+      "ChatBroadcastEmojiImport": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "count"
+        ],
+        "title": "ChatBroadcastEmojiImport",
+        "description": "The post's text with each Premium emoji as a ``<tg-emoji>`` tag, and how many there are."
+      },
+      "ChatBroadcastEmojiImportRequest": {
+        "properties": {
+          "link": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Link"
+          },
+          "account_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Account Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "link",
+          "account_id"
+        ],
+        "title": "ChatBroadcastEmojiImportRequest",
+        "description": "A link to a post with Premium emoji, read with one of the campaign's accounts."
+      },
       "ChatBroadcastHistoryEntry": {
         "properties": {
           "at": {
@@ -30343,7 +30477,7 @@
           },
           "text": {
             "type": "string",
-            "maxLength": 4096,
+            "maxLength": 12288,
             "title": "Text",
             "default": ""
           },

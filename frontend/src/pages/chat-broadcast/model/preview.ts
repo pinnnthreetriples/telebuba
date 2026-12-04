@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
 
 import type { IconName } from '@/shared/ui';
 
+import { emojiProblem, lengthProblem, scanCustomEmoji } from './customEmoji';
 import type { Draft, MessageDraft } from './draft';
 import { isFilled, splitTargets, VARIANTS } from './draft';
 
@@ -340,6 +341,16 @@ export function warningsOf(t: TFunction, draft: Draft): { blocking: string[]; so
   }
   const ready = filledMessages(draft);
   if (ready.length === 0) blocking.push(t('chatBroadcast.preview.noMessages'));
+  // What the server would refuse on Save, said here first. One line per kind of refusal.
+  const refusals = new Set(
+    ready
+      .filter((message) => message.kind === 'text')
+      .flatMap((message) => [
+        emojiProblem(scanCustomEmoji(message.text)),
+        lengthProblem(message.text, message.photo !== null),
+      ]),
+  );
+  for (const code of refusals) if (code !== null) blocking.push(t(`shell.code.${code}`));
   if (ready.length > 0 && ready.length < draft.messages.length) {
     soft.push(t('chatBroadcast.preview.emptySkipped'));
   }

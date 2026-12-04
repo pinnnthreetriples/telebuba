@@ -22,22 +22,27 @@ from core.repositories.neurocomment import (
 from core.repositories.neuroshilling import list_running_campaign_account_names
 from schemas.chat_broadcast import (
     MAX_CAPTION,
+    MAX_TEXT,
     ChatBroadcastCampaign,
     ChatBroadcastCampaigns,
+    ChatBroadcastMessage,
     ChatBroadcastSettings,
     ChatBroadcastSettingsRead,
     ChatBroadcastSettingsUpdate,
 )
 from services import _account_owner
-from services.chat_broadcast import _state
+from services.chat_broadcast import _state, custom_emoji
 from services.chat_broadcast._errors import (
     ACCOUNT_NOT_FOUND,
     CAMPAIGN_CHANGED,
     CAMPAIGN_RUNNING,
     CAPTION_TOO_LONG,
+    INVALID_CUSTOM_EMOJI,
     INVALID_POST_LINK,
     INVALID_TARGET,
+    TEXT_TOO_LONG,
     TOO_MANY_ACCOUNTS,
+    TOO_MANY_CUSTOM_EMOJI,
     TOO_MANY_TARGETS,
     ChatBroadcastConflictError,
     ChatBroadcastInvalidError,
@@ -173,14 +178,28 @@ def valid_targets(raw_targets: list[str]) -> list[str]:
     return list(targets.values())
 
 
+def _valid_text(message: ChatBroadcastMessage) -> None:
+    """Premium emoji tags whole and at most 100; Telegram's lengths on the PLAIN text."""
+    if message.kind != "text":
+        return
+    if custom_emoji.malformed(message.text):
+        raise ChatBroadcastInvalidError(INVALID_CUSTOM_EMOJI)
+    if custom_emoji.count(message.text) > custom_emoji.MAX_CUSTOM_EMOJI:
+        raise ChatBroadcastInvalidError(TOO_MANY_CUSTOM_EMOJI)
+    length = len(custom_emoji.plain_text(message.text))
+    if message.photo is not None and length > MAX_CAPTION:
+        raise ChatBroadcastInvalidError(CAPTION_TOO_LONG)
+    if length > MAX_TEXT:
+        raise ChatBroadcastInvalidError(TEXT_TOO_LONG)
+
+
 def _valid_settings(value: ChatBroadcastSettings) -> ChatBroadcastSettings:
     """Normalise the chat list and refuse what no run could use."""
     targets = valid_targets(value.targets)
     for message in value.messages:
         if message.kind == "post" and message.post.strip() and parse_post(message.post) is None:
             raise ChatBroadcastInvalidError(INVALID_POST_LINK)
-        if message.kind == "text" and message.photo is not None and len(message.text) > MAX_CAPTION:
-            raise ChatBroadcastInvalidError(CAPTION_TOO_LONG)
+        _valid_text(message)
     if any(not peer.isdigit() for peer in value.own_excluded):
         raise ChatBroadcastInvalidError(INVALID_TARGET)
     return value.model_copy(update={"targets": targets})

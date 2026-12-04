@@ -24,9 +24,30 @@ BROADCAST_CAPTION_MAX = 1024
 BROADCAST_TYPING_MAX_SECONDS = 10.0
 
 
+class BroadcastCustomEmoji(BaseModel):
+    """One Telegram Premium emoji inside ``BroadcastSendMessage.text`` (UTF-16 units)."""
+
+    offset: int = Field(ge=0)
+    length: int = Field(ge=1)
+    document_id: int = Field(gt=0)
+
+
+class MessageCustomEmojiResult(BaseModel):
+    """Gateway output for ``read_message_custom_emoji``: a message's text and its emoji.
+
+    ``text`` is the message's own text (or a media caption), untagged; ``custom_emoji`` are
+    its Premium emoji spans (UTF-16 units), the ordinary emoji and every other entity dropped.
+    """
+
+    text: str = ""
+    custom_emoji: list[BroadcastCustomEmoji] = Field(default_factory=list)
+
+
 class BroadcastSendMessage(BaseModel):
     """Send text, or a photo with the text as its caption, into one group.
 
+    ``text`` is the PLAIN text; ``custom_emoji`` marks the Premium emoji in it (a
+    non-Premium sender's message goes out with the plain emoji, no error).
     ``typing_seconds`` > 0 shows "typing…" in the chat for that long first. The photo
     travels as bytes (like ``PublishChannelPost``) so the gateway never reads the disk.
     """
@@ -37,6 +58,7 @@ class BroadcastSendMessage(BaseModel):
     photo: bytes | None = None
     photo_name: str = "photo.jpg"
     typing_seconds: float = Field(default=0.0, ge=0.0, le=BROADCAST_TYPING_MAX_SECONDS)
+    custom_emoji: list[BroadcastCustomEmoji] = Field(default_factory=list, max_length=100)
 
 
 class BroadcastForwardPost(BaseModel):

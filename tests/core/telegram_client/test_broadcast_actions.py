@@ -19,12 +19,14 @@ from telethon.tl.types import (
     ChatBannedRights,
     ChatPhotoEmpty,
     InputPeerChannel,
+    MessageEntityCustomEmoji,
     PeerChannel,
     TextWithEntities,
 )
 from telethon.tl.types.chatlists import ChatlistInvite, ChatlistInviteAlready
 
 from core.telegram_client import execute, execute_read
+from core.telegram_client._broadcast import broadcast_log_extra
 from core.telegram_client._read import TelegramReadError
 from schemas.telegram_actions import (
     BroadcastForwardPost,
@@ -33,7 +35,11 @@ from schemas.telegram_actions import (
     CheckChatlist,
     ListWritableGroups,
 )
-from schemas.telegram_actions_broadcast import ChatlistResult, WritableGroupsResult
+from schemas.telegram_actions_broadcast import (
+    BroadcastCustomEmoji,
+    ChatlistResult,
+    WritableGroupsResult,
+)
 from tests.core.telegram_client.helpers import patch_action_client, patch_read_client
 
 if TYPE_CHECKING:
@@ -94,8 +100,8 @@ class _Client:
     def action(self, peer: object, _kind: str) -> object:
         return self._typing(peer)
 
-    async def send_message(self, peer: object, text: str) -> object:
-        self.sent.append((peer, text, {}))
+    async def send_message(self, peer: object, text: str, **kwargs: object) -> object:
+        self.sent.append((peer, text, kwargs))
         return MagicMock(id=71)
 
     async def send_file(self, peer: object, file: object, **kwargs: object) -> object:
@@ -151,6 +157,55 @@ async def test_send_photo_uses_text_as_caption(monkeypatch: pytest.MonkeyPatch) 
     assert getattr(file, "name", None) == "a.png"
     assert kwargs == {"caption": "cap"}
     assert client.typing == []
+
+
+_EMOJI = [
+    BroadcastCustomEmoji(offset=3, length=2, document_id=5368324170671202286),
+    BroadcastCustomEmoji(offset=6, length=1, document_id=9),
+]
+_ENTITIES = [
+    MessageEntityCustomEmoji(offset=3, length=2, document_id=5368324170671202286),
+    MessageEntityCustomEmoji(offset=6, length=1, document_id=9),
+]
+
+
+@pytest.mark.asyncio
+async def test_send_text_with_premium_emoji_passes_entities(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _Client()
+    patch_action_client(monkeypatch, client)
+
+    result = await execute(
+        "acc", BroadcastSendMessage(chat="1234", text="Hi 🔥 ❤", custom_emoji=_EMOJI)
+    )
+
+    assert result.status == "ok"
+    assert client.sent == [(1234, "Hi 🔥 ❤", {"formatting_entities": _ENTITIES})]
+
+
+@pytest.mark.asyncio
+async def test_send_photo_with_premium_emoji_passes_caption_entities(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _Client()
+    patch_action_client(monkeypatch, client)
+
+    await execute(
+        "acc",
+        BroadcastSendMessage(chat="alpha", text="Hi 🔥 ❤", photo=b"img", custom_emoji=_EMOJI),
+    )
+
+    assert client.sent[0][2] == {"caption": "Hi 🔥 ❤", "formatting_entities": _ENTITIES}
+
+
+def test_log_extra_counts_premium_emoji_and_never_names_them() -> None:
+    extra = broadcast_log_extra(
+        BroadcastSendMessage(chat="1", text="a 🔥", custom_emoji=_EMOJI[:1])
+    )
+
+    assert extra["custom_emoji"] == 1
+    assert "5368324170671202286" not in str(extra)
 
 
 @pytest.mark.asyncio

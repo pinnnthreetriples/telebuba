@@ -81,6 +81,8 @@ from schemas.telegram_actions_user_parser import (
 from schemas.telegram_profile_snapshot import TelegramProfileSnapshot
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from pydantic import BaseModel
     from telethon import TelegramClient
 
@@ -160,6 +162,23 @@ async def execute_read_many(
     :class:`TelegramReadError` so the service layer can handle them without
     importing telethon (layer isolation, non-negotiable #5).
     """
+
+    async def _run(client: TelegramClient) -> list[BaseModel]:
+        return [await _dispatch_read_action(client, action) for action in actions]
+
+    return await read_on_client(account_id, _run)
+
+
+async def read_on_client[T](
+    account_id: str,
+    work: Callable[[TelegramClient], Awaitable[T]],
+) -> T:
+    """Run ``work`` on ``account_id``'s pooled client with the read contract's error ladder.
+
+    The shared tail of every read: the account must exist, and whatever Telegram or the
+    pool throws leaves as :class:`TelegramReadError` (or :class:`TelegramAccountNotFoundError`),
+    so a direct read function outside the action union fails exactly like one inside it.
+    """
     account = await fetch_account(account_id)
     if account is None:
         msg = f"Account not found: {account_id}"
@@ -167,9 +186,7 @@ async def execute_read_many(
 
     try:
         client = await get_client(account_id)
-        results: list[BaseModel] = [
-            await _dispatch_read_action(client, action) for action in actions
-        ]
+        result = await work(client)
     # Telegram's whole rate-limit family, not just FLOOD_WAIT. FLOOD_PREMIUM_WAIT (what a
     # non-premium account is genuinely answered with) and SLOW_MODE_WAIT are SIBLINGS of
     # FloodWaitError under FloodError, never subclasses, so naming only it collapsed them
@@ -209,7 +226,7 @@ async def execute_read_many(
         reason = f"unavailable: {type(exc).__name__}"
         raise TelegramReadError(reason, kind="unavailable") from exc
     else:
-        return results
+        return result
 
 
 async def _dispatch_read_action(  # noqa: C901, PLR0911, PLR0912 - one return per read-action case

@@ -373,6 +373,9 @@ import type {
   ImportAccountTdataData,
   ImportAccountTdataErrors,
   ImportAccountTdataResponses,
+  ImportChatBroadcastCustomEmojiData,
+  ImportChatBroadcastCustomEmojiErrors,
+  ImportChatBroadcastCustomEmojiResponses,
   ImportMasstaggingStoryMediaData,
   ImportMasstaggingStoryMediaErrors,
   ImportMasstaggingStoryMediaResponses,
@@ -4402,6 +4405,36 @@ export const resolveChatBroadcastTargets = <ThrowOnError extends boolean = false
     ThrowOnError
   >({
     url: '/api/v1/chat-broadcast/targets/resolve',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Import Custom Emoji
+ *
+ * A post's text with its Premium emoji as ``<tg-emoji>`` tags, read with one account.
+ *
+ * 400: ``invalid_post_link``, ``account_not_found``, ``post_unavailable`` (the account
+ * cannot see that message), ``post_flood_wait``, ``account_unavailable`` (session, proxy or
+ * connection) or ``text_too_long``. No emoji in the post
+ * still answers 200 with ``count`` 0.
+ */
+export const importChatBroadcastCustomEmoji = <ThrowOnError extends boolean = false>(
+  options: Options<ImportChatBroadcastCustomEmojiData, ThrowOnError>,
+): RequestResult<
+  ImportChatBroadcastCustomEmojiResponses,
+  ImportChatBroadcastCustomEmojiErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ImportChatBroadcastCustomEmojiResponses,
+    ImportChatBroadcastCustomEmojiErrors,
+    ThrowOnError
+  >({
+    url: '/api/v1/chat-broadcast/custom-emoji/import',
     ...options,
     headers: {
       'Content-Type': 'application/json',

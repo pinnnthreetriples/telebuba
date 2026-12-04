@@ -11,6 +11,7 @@ import re
 from typing import TYPE_CHECKING, NamedTuple
 
 from core.channel_tokens import dedup_key, normalize_channel, parse_message_link
+from services.chat_broadcast import custom_emoji
 
 if TYPE_CHECKING:
     import random
@@ -93,9 +94,10 @@ def render(
     while (match := _SPINTAX_RE.search(rendered)) is not None:
         choice = rng.choice(match.group(1).split("|"))
         rendered = rendered[: match.start()] + choice + rendered[match.end() :]
-    return rendered.replace(_VARIABLES[0], title or "").replace(
-        _VARIABLES[1], f"@{username}" if username else ""
-    )
+    # A chat's title is the chat's, not the operator's: it must not carry a Premium emoji tag.
+    safe_title = custom_emoji.neutralize(title or "")
+    safe_username = custom_emoji.neutralize(f"@{username}" if username else "")
+    return rendered.replace(_VARIABLES[0], safe_title).replace(_VARIABLES[1], safe_username)
 
 
 def has_variants(text: str) -> bool:

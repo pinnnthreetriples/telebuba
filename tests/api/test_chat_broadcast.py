@@ -12,6 +12,8 @@ from PIL import Image
 
 from core.config import settings
 from core.repositories import chat_broadcast as repository
+from core.telegram_client import TelegramAccountNotFoundError
+from schemas.telegram_actions_broadcast import BroadcastCustomEmoji, MessageCustomEmojiResult
 from services import _account_owner
 from services.chat_broadcast import _runtime, _seams, _state
 from tests.services.chat_broadcast.fakes import Clock, FakeTelegram, seed
@@ -265,3 +267,34 @@ async def test_keep_returns_a_chat_skipped_for_deletions_and_refuses_the_rest(
     assert (again.status_code, again.json()["error"]["message"]) == (409, "target_state_changed")
     assert (other.status_code, other.json()["error"]["message"]) == (409, "target_state_changed")
     assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_importing_premium_emoji_from_a_post(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await seed()
+
+    async def read(account_id: str, _channel: str, _message_id: int) -> MessageCustomEmojiResult:
+        if account_id == "ghost":  # what the real read does for an unknown account
+            raise TelegramAccountNotFoundError(account_id)
+        return MessageCustomEmojiResult(
+            text="Hi 🔥", custom_emoji=[BroadcastCustomEmoji(offset=3, length=2, document_id=11)]
+        )
+
+    monkeypatch.setattr(_seams, "read_message_custom_emoji", read)
+    url = f"{_BASE}/custom-emoji/import"
+    async with _client(app) as client:
+        ok = await client.post(url, json={"link": "t.me/chan/1", "account_id": "a1"})
+        bad_link = await client.post(url, json={"link": "t.me/chan", "account_id": "a1"})
+        no_account = await client.post(url, json={"link": "t.me/chan/1", "account_id": "ghost"})
+        invalid = await client.post(url, json={"link": ""})
+
+    assert ok.status_code == 200
+    assert ok.json() == {"text": 'Hi <tg-emoji emoji-id="11">🔥</tg-emoji>', "count": 1}
+    assert (bad_link.status_code, bad_link.json()["error"]["message"]) == (400, "invalid_post_link")
+    assert (no_account.status_code, no_account.json()["error"]["message"]) == (
+        400,
+        "account_not_found",
+    )
+    assert invalid.status_code == 422

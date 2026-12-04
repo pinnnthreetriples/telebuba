@@ -12,6 +12,7 @@ from schemas.chat_broadcast import ChatBroadcastSettings, ChatBroadcastSettingsU
 from services import _account_owner
 from services import chat_broadcast as service
 from services.chat_broadcast import _state
+from services.chat_broadcast import custom_emoji as ce
 from services.chat_broadcast._errors import ChatBroadcastConflictError, ChatBroadcastInvalidError
 from services.chat_broadcast.campaigns import busy_owners
 from services.chat_broadcast.links import has_variants, parse_target, render
@@ -156,3 +157,15 @@ async def test_a_caption_longer_than_telegram_allows_is_refused() -> None:
             campaign_id,
             await _update(campaign_id, messages=[{"text": "x" * 1025, "photo": photo}]),
         )
+
+
+def test_render_defuses_a_premium_emoji_tag_in_a_chat_title() -> None:
+    rng = random.Random(1)  # noqa: S311 - deterministic test choice
+    title = '<tg-emoji emoji-id="7">x'
+
+    text = render("{group_title}</tg-emoji>", title=title, username=None, rng=rng)
+
+    # The title's opening tag must not pair with the operator's closing one.
+    assert ce.count(text) == 0
+    assert not text.startswith("<")
+    assert render("{group_title}", title="I <3 cats", username=None, rng=rng) == "I <3 cats"

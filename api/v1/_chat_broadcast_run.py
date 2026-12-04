@@ -16,6 +16,8 @@ from api.errors import error_responses
 from api.v1._uploads import reject_oversized_upload
 from core.config import settings
 from schemas.chat_broadcast import (
+    ChatBroadcastEmojiImport,
+    ChatBroadcastEmojiImportRequest,
     ChatBroadcastMediaRead,
     ChatBroadcastResolveRequest,
     ChatBroadcastTargetAction,
@@ -109,6 +111,26 @@ async def act_on_target(campaign_id: str, body: ChatBroadcastTargetAction) -> Ch
 async def resolve_targets(body: ChatBroadcastResolveRequest) -> ChatBroadcastResolved:
     """Classify pasted links; a folder link is opened with the first account."""
     return await cb_service.resolve(body)
+
+
+@run_router.post(
+    "/custom-emoji/import",
+    response_model=ChatBroadcastEmojiImport,
+    operation_id="importChatBroadcastCustomEmoji",
+    responses=error_responses(400),
+)
+async def import_custom_emoji(body: ChatBroadcastEmojiImportRequest) -> ChatBroadcastEmojiImport:
+    """A post's text with its Premium emoji as ``<tg-emoji>`` tags, read with one account.
+
+    400: ``invalid_post_link``, ``account_not_found``, ``post_unavailable`` (the account
+    cannot see that message), ``post_flood_wait``, ``account_unavailable`` (session, proxy or
+    connection) or ``text_too_long``. No emoji in the post
+    still answers 200 with ``count`` 0.
+    """
+    try:
+        return await cb_service.import_custom_emoji(body)
+    except cb_service.ChatBroadcastInvalidError as exc:
+        raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=exc.code) from exc
 
 
 @run_router.get(

@@ -130,6 +130,7 @@ import {
   handoffToNeurocomment,
   importAccountSession,
   importAccountTdata,
+  importChatBroadcastCustomEmoji,
   importMasstaggingStoryMedia,
   importMasstaggingTargets,
   keepSpamBlockedAccount,
@@ -639,6 +640,9 @@ import type {
   ImportAccountTdataData,
   ImportAccountTdataError,
   ImportAccountTdataResponse,
+  ImportChatBroadcastCustomEmojiData,
+  ImportChatBroadcastCustomEmojiError,
+  ImportChatBroadcastCustomEmojiResponse,
   ImportMasstaggingStoryMediaData,
   ImportMasstaggingStoryMediaError,
   ImportMasstaggingStoryMediaResponse,
@@ -7267,6 +7271,40 @@ export const resolveChatBroadcastTargetsMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await resolveChatBroadcastTargets({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Import Custom Emoji
+ *
+ * A post's text with its Premium emoji as ``<tg-emoji>`` tags, read with one account.
+ *
+ * 400: ``invalid_post_link``, ``account_not_found``, ``post_unavailable`` (the account
+ * cannot see that message), ``post_flood_wait``, ``account_unavailable`` (session, proxy or
+ * connection) or ``text_too_long``. No emoji in the post
+ * still answers 200 with ``count`` 0.
+ */
+export const importChatBroadcastCustomEmojiMutation = (
+  options?: Partial<Options<ImportChatBroadcastCustomEmojiData>>,
+): UseMutationOptions<
+  ImportChatBroadcastCustomEmojiResponse,
+  ImportChatBroadcastCustomEmojiError,
+  Options<ImportChatBroadcastCustomEmojiData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    ImportChatBroadcastCustomEmojiResponse,
+    ImportChatBroadcastCustomEmojiError,
+    Options<ImportChatBroadcastCustomEmojiData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await importChatBroadcastCustomEmoji({
         ...options,
         ...fnOptions,
         throwOnError: true,

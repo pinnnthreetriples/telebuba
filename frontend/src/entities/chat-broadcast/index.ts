@@ -9,6 +9,7 @@ export {
   createChatCollectionMutation,
   deleteChatBroadcastCampaignMutation,
   deleteChatCollectionMutation,
+  importChatBroadcastCustomEmojiMutation,
   resolveChatBroadcastTargetsMutation,
   saveChatBroadcastPaceMutation,
   saveChatBroadcastSettingsMutation,

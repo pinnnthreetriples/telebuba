@@ -31,6 +31,7 @@ from services.chat_broadcast.collections import (
     list_collections,
     replace_collection,
 )
+from services.chat_broadcast.emoji_import import import_custom_emoji
 from services.chat_broadcast.media import upload_photo
 from services.chat_broadcast.pace import save_pace
 from services.chat_broadcast.targets import own_chats, resolve
@@ -44,6 +45,7 @@ __all__ = [
     "create_collection",
     "delete_campaign",
     "delete_collection",
+    "import_custom_emoji",
     "list_campaigns",
     "list_collections",
     "load_board",

@@ -14,6 +14,8 @@ export {
   listChatBroadcastOwnChatsOptions as chatBroadcastOwnChatsQueryOptions,
   // Saved reusable chat lists («Категории»). A category is copied into a campaign.
   listChatCollectionsOptions as chatCollectionsQueryOptions,
+  // Premium emoji from a post's link, as <tg-emoji> tags to paste into a text.
+  importChatBroadcastCustomEmojiMutation,
   resolveChatBroadcastTargetsMutation,
   saveChatBroadcastPaceMutation,
   saveChatBroadcastSettingsMutation,

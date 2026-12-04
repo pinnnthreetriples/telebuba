@@ -44,11 +44,20 @@ ChatBroadcastRefusalCode = Literal[
     "media_invalid",
     "media_too_large",
     "caption_too_long",
+    "text_too_long",
+    "invalid_custom_emoji",
+    "too_many_custom_emoji",
+    "post_unavailable",
+    "post_flood_wait",
+    "account_unavailable",
     "collection_name_taken",
 ]
 
 _MAX_NAME = 120
-_MAX_TEXT = 4096
+# Telegram's ceiling on a message, judged on the PLAIN text (``<tg-emoji>`` tags counted
+# as their fallback). The stored text is longer: room for 100 tags on top of a full message.
+MAX_TEXT = 4096
+MAX_RAW_TEXT = 12288
 # Telegram's ceiling on a media caption: the text of a message with a photo.
 MAX_CAPTION = 1024
 _MAX_POST_LINK = 200
@@ -105,7 +114,7 @@ class ChatBroadcastMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: ChatBroadcastMessageKind = "text"
-    text: str = Field(default="", max_length=_MAX_TEXT)
+    text: str = Field(default="", max_length=MAX_RAW_TEXT)
     photo: ChatBroadcastPhoto | None = None
     # ``t.me/<channel>/<id>`` (or ``t.me/c/<id>/<post>``) of a post to forward whole.
     post: str = Field(default="", max_length=_MAX_POST_LINK)
@@ -274,3 +283,19 @@ class ChatBroadcastResolveRequest(BaseModel):
 
     targets: list[str] = Field(max_length=_MAX_TARGETS)
     account_ids: list[str] = Field(default_factory=list, max_length=_MAX_ACCOUNTS)
+
+
+class ChatBroadcastEmojiImportRequest(BaseModel):
+    """A link to a post with Premium emoji, read with one of the campaign's accounts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    link: str = Field(min_length=1, max_length=_MAX_POST_LINK)
+    account_id: str = Field(min_length=1, max_length=64)
+
+
+class ChatBroadcastEmojiImport(BaseModel):
+    """The post's text with each Premium emoji as a ``<tg-emoji>`` tag, and how many there are."""
+
+    text: str
+    count: int = Field(ge=0)
