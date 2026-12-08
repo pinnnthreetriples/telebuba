@@ -19,7 +19,12 @@ from core.emulator.redroid import Instance
 from core.repositories.proxies import update_proxy_check
 from schemas.proxy import ProxyCheckUpdate, ProxyCreateAssignment
 from services import proxies
-from services.accounts import _emulator_sign_in, open_mobile_progress, remove_account
+from services.accounts import (
+    _emulator_sign_in,
+    _pod_cleanup,
+    open_mobile_progress,
+    remove_account,
+)
 from services.accounts import devices as devices_module
 from services.accounts import mobile_emulator as emulator_module
 from services.accounts.devices import DeviceRefusedError
@@ -195,6 +200,52 @@ async def test_a_pause_still_held_after_the_wait_is_refused_and_the_phone_left_u
     assert len(pause.waits) == 1, "waited once, never in a loop"
     assert not any(step.startswith("phone:") for step in container.steps)
     assert not any(step.startswith(("stop:", "remove:")) for step in container.steps)
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_changed_during_the_pause_stops_the_open_before_any_code(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _account()
+    devices_module.claim_code_request("acc")
+    container.screens = ["phone", "phone", "code", "chats"]
+    pause = _Pause(monkeypatch, container)
+    pause.then = lambda: _pod_cleanup._PROXY_CHANGED.add("acc")
+    monkeypatch.setattr(_pod_cleanup, "_PROXY_CHANGED", set())
+
+    with pytest.raises(EmulatorRefusedError):
+        await open_account_mobile("acc")
+
+    assert len(pause.waits) == 1
+    assert not any(step.startswith("phone:") for step in container.steps)
+
+
+@pytest.mark.asyncio
+async def test_an_open_cancelled_in_the_pause_types_nothing_and_frees_the_account(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _account()
+    devices_module.claim_code_request("acc")
+    container.screens = ["phone", "phone", "code", "chats"]
+    waiting = asyncio.Event()
+
+    async def forever(_seconds: float) -> None:
+        waiting.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(_emulator_sign_in, "sleep", forever)
+    opening = asyncio.create_task(open_account_mobile("acc"))
+    await waiting.wait()
+
+    opening.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await opening
+
+    assert not any(step.startswith("phone:") for step in container.steps)
+    devices_module._LAST_CODE_REQUEST.pop("acc")
+    container.screens = ["phone", "phone", "code", "chats"]
+    again = await open_account_mobile("acc")
+    assert again.signed_in is True, "the account's lock went with the cancelled open"
 
 
 @pytest.mark.asyncio

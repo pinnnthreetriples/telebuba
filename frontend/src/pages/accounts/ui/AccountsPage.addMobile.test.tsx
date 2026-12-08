@@ -114,7 +114,7 @@ test('the phone button of an account without a phone asks before anything is sen
 
   const dialog = await askToAdd();
 
-  expect(within(dialog).getByText('Добавить телефон для acc-1?')).toBeInTheDocument();
+  expect(within(dialog).getByText('acc-1: добавить телефон?')).toBeInTheDocument();
   expect(within(dialog).getByText(/Это новый вход/)).toBeInTheDocument();
   expect(calls(DEVICES)).toHaveLength(0);
   expect(calls(OPEN)).toHaveLength(0);
@@ -149,7 +149,7 @@ test('confirming signs the mobile device in, then opens the phone', async () => 
   expect(added[0]!.method).toBe('POST');
   // The confirm gave way to the phone's own dialog, and the row now opens its phone.
   expect(await screen.findByText(/Готово: Telegram на телефоне вошёл/)).toBeInTheDocument();
-  expect(screen.queryByText('Добавить телефон для acc-1?')).not.toBeInTheDocument();
+  expect(screen.queryByText('acc-1: добавить телефон?')).not.toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Открыть на телефоне' })).toBeEnabled();
   expect(toastError).not.toHaveBeenCalled();
 });
@@ -169,7 +169,7 @@ test('while the device signs in the dialog says so and cannot be dismissed', asy
   expect(await within(dialog).findByRole('status')).toHaveTextContent(/ждём код в основной сессии/);
   expect(within(dialog).getByRole('button', { name: 'Отмена' })).toBeDisabled();
   await userEvent.keyboard('{Escape}');
-  expect(screen.getByText('Добавить телефон для acc-1?')).toBeInTheDocument();
+  expect(screen.getByText('acc-1: добавить телефон?')).toBeInTheDocument();
   expect(calls(OPEN)).toHaveLength(0);
 
   release();
@@ -191,7 +191,7 @@ test('a phone the stale row did not show yet is opened, not refused', async () =
   await waitFor(() => {
     expect(calls(OPEN)).toHaveLength(1);
   });
-  expect(screen.queryByText('Добавить телефон для acc-1?')).not.toBeInTheDocument();
+  expect(screen.queryByText('acc-1: добавить телефон?')).not.toBeInTheDocument();
   expect(toastError).not.toHaveBeenCalled();
 });
 
