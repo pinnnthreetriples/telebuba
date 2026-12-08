@@ -561,7 +561,9 @@
       "web": "Open in Telegram Web",
       "mobile": "Open on phone",
       "mobileDisabled": "The emulator is switched off (EMULATOR__ENABLED)",
-      "mobileMissing": "The account has no mobile device"
+      "mobileMissing": "The account has no mobile device",
+      "mobileAdd": "Add a phone and open it",
+      "mobileNeedsProxy": "The phone needs a SOCKS5 proxy — assign one to the account"
     },
     "openWeb": {
       "notSignedIn": "The window opened but the account is not signed in — finish the login in that window.",
@@ -1576,6 +1578,13 @@
       },
       "adding": "Signing the second device in: waiting for the code in the existing session — up to a minute."
     },
+    "addMobile": {
+      "title": "Add a phone for {{name}}?",
+      "body": "The account has no mobile device yet. Telebuba will sign in to Telegram once more, as an Android phone. The code arrives in the existing session and is entered for you. This is a new sign-in: it will show in the account's device list.",
+      "next": "After the sign-in the phone starts and signs its app in by itself. Telegram needs a pause of up to three minutes between the two codes — the phone waits it out.",
+      "confirm": "Add and open",
+      "cancel": "Cancel"
+    },
     "openMobile": {
       "subtitle": "The phone starts and signs in to Telegram by itself — everything it does shows on its screen.",
       "stepsLabel": "Phone sign-in stages",
@@ -1594,6 +1603,7 @@
         "phone": "Typing the phone number…",
         "code": "Waiting for the login code in the account's existing session…",
         "password": "Typing the cloud password…",
+        "pause": "Waiting out Telegram's pause between two login codes — up to three minutes, then the number goes in…",
         "done": "Done: Telegram on the phone is signed in. You can control the phone.",
         "manual": "The phone is open but not signed in. Finish the sign-in by hand on its screen.",
         "failed": "The phone did not start."

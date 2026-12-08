@@ -35,6 +35,9 @@ interface AccountsTableProps {
   // The mobile account's Android container. Without it the phone button is not drawn;
   // with the feature switched off it is drawn disabled, its tooltip saying why.
   onOpenMobile?: (accountId: string) => void;
+  // An account with no mobile device yet: with this the phone button asks to add one
+  // (the page confirms it first); without it the button stays disabled, saying why.
+  onAddMobile?: (account: AccountRead) => void;
   emulatorEnabled?: boolean;
   openMobileBusyIds?: ReadonlySet<string>;
   // A set, not one id: two rows can have a check or a delete in flight at once.
@@ -133,6 +136,7 @@ export function AccountsTable({
   onProfile,
   onOpenWeb,
   onOpenMobile,
+  onAddMobile,
   emulatorEnabled = false,
   openMobileBusyIds,
   busyIds,
@@ -280,30 +284,44 @@ export function AccountsTable({
         const openingWeb = openWebBusyIds?.has(account.account_id) ?? false;
         const openingMobile = openMobileBusyIds?.has(account.account_id) ?? false;
         const hasMobile = (account.devices ?? []).includes('mobile');
+        // A phone that is not there yet can be added from here, but only where it could
+        // then start: its pod runs through a SOCKS5 proxy and nothing else, and a
+        // sign-in spent on a phone that cannot open is a sign-in for nothing.
+        const canAddMobile =
+          emulatorEnabled &&
+          !hasMobile &&
+          onAddMobile !== undefined &&
+          account.proxy_type === 'socks5';
         // Why the phone action is off, if it is; the action's own name otherwise.
         const mobileReason = !emulatorEnabled
           ? t('accounts.actions.mobileDisabled')
-          : hasMobile
+          : hasMobile || canAddMobile
             ? undefined
-            : t('accounts.actions.mobileMissing');
+            : onAddMobile
+              ? t('accounts.actions.mobileNeedsProxy')
+              : t('accounts.actions.mobileMissing');
+        const mobileHint = canAddMobile
+          ? t('accounts.actions.mobileAdd')
+          : t('accounts.actions.mobile');
         const mobileReasonId = `mobile-reason-${account.account_id}`;
         return (
           <div className="flex items-center justify-end gap-2">
             {onOpenMobile ? (
               // A disabled button takes no pointer events, so the hover reason hangs on
               // this wrapper; assistive technology gets it as the button's description.
-              <span title={mobileReason ?? t('accounts.actions.mobile')} className="inline-flex">
+              <span title={mobileReason ?? mobileHint} className="inline-flex">
                 <IconButton
                   size="touch"
                   shape="circle"
                   tone="primary"
-                  aria-label={t('accounts.actions.mobile')}
+                  aria-label={mobileHint}
                   aria-describedby={mobileReason ? mobileReasonId : undefined}
                   className="md:size-icon"
-                  disabled={!emulatorEnabled || !hasMobile || openingMobile}
+                  disabled={!emulatorEnabled || !(hasMobile || canAddMobile) || openingMobile}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onOpenMobile(account.account_id);
+                    if (hasMobile) onOpenMobile(account.account_id);
+                    else onAddMobile?.(account);
                   }}
                 >
                   {openingMobile ? <Spinner /> : <Icon name="smartphone" size={14} />}

@@ -22,9 +22,9 @@ function json(body: unknown): Response {
   });
 }
 
-function serveStage(stage: string | null) {
+function serveStage(stage: string | null, reason?: string) {
   vi.mocked(fetch).mockImplementation(() =>
-    Promise.resolve(json({ account_id: 'acc-1', phone_id: 'telebuba-acc-1', stage })),
+    Promise.resolve(json({ account_id: 'acc-1', phone_id: 'telebuba-acc-1', stage, reason })),
   );
 }
 
@@ -75,6 +75,22 @@ test('once the app opens the screen is watched, and handed over when the open en
   expect(
     screen.getByText('Готово: Telegram на телефоне вошёл в аккаунт. Телефоном можно управлять.'),
   ).toBeInTheDocument();
+});
+
+test('a wait between two login codes is said, over the watched screen', async () => {
+  serveStage('phone', 'device_code_cooldown');
+  render(dialog({ phase: 'running' }));
+
+  expect(await screen.findByText(/Жду паузу между двумя кодами Telegram/)).toBeInTheDocument();
+  expect(screen.getByTestId('screen')).toHaveTextContent('telebuba-acc-1:view');
+  expect(screen.queryByText('Ввожу номер телефона…')).not.toBeInTheDocument();
+});
+
+test('the number stage with no pause reads as typing the number', async () => {
+  serveStage('phone');
+  render(dialog({ phase: 'running' }));
+
+  expect(await screen.findByText('Ввожу номер телефона…')).toBeInTheDocument();
 });
 
 test('a failed open shows no screen, only why', async () => {

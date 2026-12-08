@@ -75,6 +75,7 @@ import {
 } from '@/widgets/accounts-table';
 import { ProxyPool } from '@/widgets/proxy-pool';
 
+import { AddMobileDialog } from './AddMobileDialog';
 import { MobileOpenDialog, type MobileOutcome } from './MobileOpenDialog';
 import { SearchToggle } from './SearchToggle';
 
@@ -123,6 +124,8 @@ export function AccountsPage() {
     title: string;
     outcome: MobileOutcome;
   } | null>(null);
+  // The account whose phone button asked to add its missing mobile device.
+  const [addingMobile, setAddingMobile] = useState<AccountRead | null>(null);
   const [editingRow, setEditingRow] = useState<AccountRead | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -637,6 +640,7 @@ export function AccountsPage() {
                   account ? accountDisplayName(account) : accountId,
                 );
               }}
+              onAddMobile={setAddingMobile}
               emulatorEnabled={emulator.data?.enabled ?? false}
               openMobileBusyIds={openMobileBusyIds}
               busyIds={busyIds}
@@ -752,6 +756,19 @@ export function AccountsPage() {
         <ProxyAddModal
           onClose={() => {
             setProxyAdding(false);
+          }}
+        />
+      ) : null}
+      {addingMobile ? (
+        <AddMobileDialog
+          account={addingMobile}
+          onClose={() => {
+            setAddingMobile(null);
+          }}
+          onSettled={invalidate}
+          onAdded={() => {
+            setAddingMobile(null);
+            void openMobileAccount(addingMobile.account_id, accountDisplayName(addingMobile));
           }}
         />
       ) : null}
