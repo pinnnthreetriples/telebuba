@@ -64,9 +64,9 @@ exclude-newer = "7 days"
 # rolling cutoff. Admit that release only; 2.15.1 remains in cooldown.
 # certifi 2026.10.19 (PYSEC-2026-4320), pillow 13.0.0 (CVE-2026-112395 and
 # seven more) and virtualenv 21.14.13 (GHSA-cx6f-vjhg-g3cc, after CVE-2026-113713 and five more)
-# and filelock 4.2.1 (CVE-2026-112914/112940) and pyasn1 0.6.5 (CVE-2026-119194..119197)
+# and pyasn1 0.6.5 (CVE-2026-119194..119197)
 # are admitted the same way: each cutoff sits just after that release's upload.
-exclude-newer-package = { pyjwt = "2026-09-24T00:00:00Z", certifi = "2026-10-20T03:00:00Z", pillow = "2026-10-17T00:00:00Z", virtualenv = "2026-10-22T20:30:00Z", filelock = "2026-10-17T17:00:00Z", pyasn1 = "2026-10-27T07:00:00Z" }
+exclude-newer-package = { pyjwt = "2026-09-24T00:00:00Z", certifi = "2026-10-20T03:00:00Z", pillow = "2026-10-17T00:00:00Z", virtualenv = "2026-10-22T20:30:00Z", pyasn1 = "2026-10-27T07:00:00Z" }
 # Override transitive deps when upstream upper-pins a vulnerable version.
 # Each entry must reference a CVE / advisory and be revisited when the
 # upstream chain catches up.
@@ -120,9 +120,11 @@ override-dependencies = [
     "virtualenv>=21.14.13",
     # PYSEC-2026-4320 in certifi <2026.10.19 (via httpx/requests).
     "certifi>=2026.10.19",
-    # CVE-2026-112914/112940 in filelock <4.2.1 (via virtualenv and pip-audit's
-    # cachecontrol). Recheck when those dependents require the patched line.
-    "filelock>=4.2.1",
+    # CVE-2026-112914/112940 in filelock <4.2.1 and CVE-2026-144334..144405 in
+    # filelock <4.3.0 (via virtualenv and pip-audit's cachecontrol). The fixed line
+    # is past the rolling cooldown, so it needs no cutoff of its own. Recheck when
+    # those dependents require the patched line.
+    "filelock>=4.3.0",
     # CVE-2026-132276 in wcmatch <11.2, reached only through semgrep, which
     # pins wcmatch~=8.3 up to 1.186.0. semgrep runs on 11.2 (`semgrep --config
     # auto --error .` passes). Recheck when semgrep's wcmatch pin catches up.
