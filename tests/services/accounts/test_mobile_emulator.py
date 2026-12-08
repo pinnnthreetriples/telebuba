@@ -19,9 +19,14 @@ from core.emulator.redroid import Instance
 from core.repositories.proxies import update_proxy_check
 from schemas.proxy import ProxyCheckUpdate, ProxyCreateAssignment
 from services import proxies
+from services.accounts import (
+    _emulator_sign_in,
+    _pod_cleanup,
+    open_mobile_progress,
+    remove_account,
+)
 from services.accounts import devices as devices_module
 from services.accounts import mobile_emulator as emulator_module
-from services.accounts import remove_account
 from services.accounts.devices import DeviceRefusedError
 from services.accounts.mobile_emulator import (
     EmulatorBusyError,
@@ -123,19 +128,142 @@ async def test_a_signed_out_app_is_signed_in_with_a_paced_code_cut_off_before_th
     assert "acc" in devices_module._LAST_CODE_REQUEST, "the request is paced like a second device"
 
 
+class _Pause:
+    """The sign-in's sleep, replaced: records the wait and what the open reported in it."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, container: _Container) -> None:
+        self.waits: list[float] = []
+        self.reported: list[tuple[str | None, str | None]] = []
+        self.typed_before: list[bool] = []
+        self.then: Callable[[], object] = lambda: devices_module._LAST_CODE_REQUEST.pop("acc")
+        self._container = container
+        monkeypatch.setattr(_emulator_sign_in, "sleep", self.sleep)
+
+    async def sleep(self, seconds: float) -> None:
+        progress = open_mobile_progress("acc")
+        self.waits.append(seconds)
+        self.reported.append((progress.stage, progress.reason))
+        self.typed_before.append(any(s.startswith("phone:") for s in self._container.steps))
+        self.then()
+
+
 @pytest.mark.asyncio
-async def test_a_code_inside_the_cooldown_is_refused_and_the_phone_left_up(
-    container: _Container,
+async def test_the_operators_open_waits_out_a_pause_another_sign_in_left(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _account()
+    devices_module.claim_code_request("acc")  # the second device's code, seconds before
+    container.screens = ["phone", "phone", "code", "chats"]
+    pause = _Pause(monkeypatch, container)
+
+    result = await open_account_mobile("acc")
+
+    assert (result.signed_in, result.sign_in_refusal) == (True, None)
+    assert len(pause.waits) == 1
+    assert 0 < pause.waits[0] <= settings.telegram.second_device_code_cooldown_seconds
+    assert pause.reported == [("phone", "device_code_cooldown")], "the dialog says why it waits"
+    assert pause.typed_before == [False], "the number goes in only after the pause"
+    assert len([step for step in container.steps if step.startswith("phone:")]) == 1
+    assert "acc" in devices_module._LAST_CODE_REQUEST, "its own request is paced in turn"
+    assert open_mobile_progress("acc").stage == "done"
+
+
+@pytest.mark.asyncio
+async def test_an_app_that_left_the_phone_screen_during_the_pause_is_handed_back(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _account()
+    devices_module.claim_code_request("acc")
+    container.screens = ["phone", "chats"]
+    _Pause(monkeypatch, container)
+
+    result = await open_account_mobile("acc")
+
+    assert (result.signed_in, result.sign_in_refusal) == (False, "emulator_field_missing")
+    assert not any(step.startswith("phone:") for step in container.steps)
+    assert not any(step.startswith(("stop:", "remove:")) for step in container.steps)
+
+
+@pytest.mark.asyncio
+async def test_a_pause_still_held_after_the_wait_is_refused_and_the_phone_left_up(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await _account()
     devices_module.claim_code_request("acc")
     container.screens = ["phone"]
+    pause = _Pause(monkeypatch, container)
+    pause.then = lambda: None  # another sign-in asked for a code meanwhile
 
     result = await open_account_mobile("acc")
 
     assert (result.signed_in, result.sign_in_refusal) == (False, "device_code_cooldown")
+    assert len(pause.waits) == 1, "waited once, never in a loop"
     assert not any(step.startswith("phone:") for step in container.steps)
     assert not any(step.startswith(("stop:", "remove:")) for step in container.steps)
+
+
+@pytest.mark.asyncio
+async def test_a_proxy_changed_during_the_pause_stops_the_open_before_any_code(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _account()
+    devices_module.claim_code_request("acc")
+    container.screens = ["phone", "phone", "code", "chats"]
+    pause = _Pause(monkeypatch, container)
+    pause.then = lambda: _pod_cleanup._PROXY_CHANGED.add("acc")
+    monkeypatch.setattr(_pod_cleanup, "_PROXY_CHANGED", set())
+
+    with pytest.raises(EmulatorRefusedError):
+        await open_account_mobile("acc")
+
+    assert len(pause.waits) == 1
+    assert not any(step.startswith("phone:") for step in container.steps)
+
+
+@pytest.mark.asyncio
+async def test_an_open_cancelled_in_the_pause_types_nothing_and_frees_the_account(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _account()
+    devices_module.claim_code_request("acc")
+    container.screens = ["phone", "phone", "code", "chats"]
+    waiting = asyncio.Event()
+
+    async def forever(_seconds: float) -> None:
+        waiting.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(_emulator_sign_in, "sleep", forever)
+    opening = asyncio.create_task(open_account_mobile("acc"))
+    await waiting.wait()
+
+    opening.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await opening
+
+    assert not any(step.startswith("phone:") for step in container.steps)
+    devices_module._LAST_CODE_REQUEST.pop("acc")
+    container.screens = ["phone", "phone", "code", "chats"]
+    again = await open_account_mobile("acc")
+    assert again.signed_in is True, "the account's lock went with the cancelled open"
+
+
+@pytest.mark.asyncio
+async def test_warmings_open_never_waits_out_a_pause(
+    container: _Container, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _account()
+    emulator_module._OPERATOR.clear()  # no earlier test's hold: warming's open would be busy
+    devices_module.claim_code_request("acc")
+    container.screens = ["phone"]
+    pause = _Pause(monkeypatch, container)
+
+    with pytest.raises(DeviceRefusedError) as refused:
+        await open_account_mobile("acc", background=True)
+
+    assert refused.value.code == "device_code_cooldown"
+    assert pause.waits == []
+    assert not any(step.startswith("phone:") for step in container.steps)
 
 
 @pytest.mark.asyncio

@@ -209,13 +209,14 @@ test('the button is disabled, with the reason, while the emulator is switched of
   expect(phone()).toHaveAccessibleDescription('Эмулятор выключен (EMULATOR__ENABLED)');
 });
 
-test('an account without a mobile device cannot be opened on a phone', async () => {
-  routeApi({ account: { ...MOBILE, devices: ['desktop'] } });
+test('an account with neither a phone nor a SOCKS5 proxy says what the phone needs', async () => {
+  routeApi({ account: { ...MOBILE, devices: ['desktop'], proxy_type: 'https' } });
   await renderPage();
+  const reason = 'Телефону нужен прокси SOCKS5 — назначьте его аккаунту';
   await waitFor(() => {
-    expect(phone()).toHaveAccessibleDescription('У аккаунта нет мобильного устройства');
+    expect(phone()).toHaveAccessibleDescription(reason);
   });
-  expect(phone().parentElement).toHaveAttribute('title', 'У аккаунта нет мобильного устройства');
+  expect(phone().parentElement).toHaveAttribute('title', reason);
 
   expect(phone()).toBeDisabled();
 });

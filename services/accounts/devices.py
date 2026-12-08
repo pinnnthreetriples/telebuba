@@ -101,7 +101,7 @@ def claim_code_request(account_id: str) -> None:
 async def sign_in_account_device(account_id: str, device_type: DeviceType) -> AccountRead:
     """Sign ``device_type`` in as the account's second authorization, or refuse with a code.
 
-    The device is recorded once signed in; a phone's pod is ``device_setup``'s.
+    The device is recorded once signed in; a phone's pod is its first open's.
     """
     account = await fetch_account(account_id)
     if account is None:

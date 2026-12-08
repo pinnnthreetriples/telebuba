@@ -8,7 +8,9 @@ second-device sign-in. The result is what the screen shows at the end, nothing e
 the chat list, past the prompts a fresh sign-in shows over it (``_app_screen``), or a
 refusal saying why not — never a silent "signed out". An app that freezes on the way
 is restarted (twice at most) and signed in again from its entry screen; a second code is
-asked for only as the per-account pacing allows. An app left on its number confirmation
+asked for only as the per-account pacing allows. The operator's open waits out a pause
+another sign-in left (the second device's code, seconds before): it never waits out
+its own, and warming never waits. An app left on its number confirmation
 or code screen (a sign-in started by hand) is taken back to the phone screen with BACK
 and signed in from there. A cloud password Telegram does not take is a refusal of its
 own: the operator is needed, and no further code is requested for it.
@@ -21,6 +23,8 @@ is asked for (``_pod_cleanup``).
 
 from __future__ import annotations
 
+from asyncio import sleep
+from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -59,6 +63,7 @@ if TYPE_CHECKING:
     from schemas.devices import DeviceRefusalCode
     from schemas.emulator import EmulatorRefusalCode
 
+_DEVICE_CODE_COOLDOWN: DeviceRefusalCode = "device_code_cooldown"
 _DEVICE_PHONE_UNKNOWN: DeviceRefusalCode = "device_phone_unknown"
 _DEVICE_PRIMARY_UNAVAILABLE: DeviceRefusalCode = "device_primary_unavailable"
 _EMULATOR_CODE_REFUSED: EmulatorRefusalCode = "emulator_code_refused"
@@ -88,22 +93,32 @@ _SIGNED_IN: set[Screen] = {"chats"}
 _SIGNED_OUT: set[Screen] = {"intro", "phone", "confirm", "code"}
 
 
+@dataclass
+class _Pace:
+    """One sign-in's code requests: whether a pause may be waited out, and if one was made."""
+
+    wait: bool
+    asked: bool = False
+
+
 async def sign_in(account: AccountRead, serial: str, *, background: bool = False) -> None:
     """Sign the app in until its chat list shows, or raise why it did not.
 
-    ``background`` (warming) refuses an app that was signed in before (``emulator_signed_out``).
+    ``background`` (warming) refuses an app that was signed in before (``emulator_signed_out``)
+    and a code request inside the pacing; the operator's open waits that pause out.
     """
     phone = PhoneSignIn(account.account_id)
+    pace = _Pace(wait=not background)
     await restarted_if_frozen(
         account.account_id,
         serial,
-        partial(_sign_in, account, serial, phone, background=background),
+        partial(_sign_in, account, serial, phone, pace, background=background),
     )
     await phone.record()
 
 
 async def _sign_in(
-    account: AccountRead, serial: str, phone: PhoneSignIn, *, background: bool
+    account: AccountRead, serial: str, phone: PhoneSignIn, pace: _Pace, *, background: bool
 ) -> None:
     screen, nodes = await _wait(serial, _ENTRY)
     if screen in _SIGNED_OUT:
@@ -114,7 +129,7 @@ async def _sign_in(
         await press_start(serial, nodes)
         screen, nodes = await _wait(serial, {"phone"})
     if screen == "phone":
-        screen, nodes = await _submit_phone_and_code(account, serial, nodes, phone)
+        screen, nodes = await _submit_phone_and_code(account, serial, nodes, phone, pace)
     if screen == "password":
         screen, nodes = await _submit_password(account, serial, nodes)
     if await settled_screen(serial, _SIGNED_IN, seen=(screen, nodes)) != "chats":
@@ -146,18 +161,47 @@ async def _code_cutoff(account_id: str) -> int:
         raise DeviceRefusedError(_DEVICE_PRIMARY_UNAVAILABLE) from exc
 
 
+async def _claim_code_request(
+    account_id: str, serial: str, nodes: list[UiNode], pace: _Pace
+) -> list[UiNode]:
+    """Claim this sign-in's code request; the phone screen's nodes as they are then.
+
+    A pause left by another sign-in is waited out once, for the operator only, and
+    reported as the stage's reason meanwhile. A pause this sign-in made itself (its app
+    froze after the number went in) is refused as before: no second code for one open.
+    """
+    try:
+        claim_code_request(account_id)
+    except DeviceRefusedError as exc:
+        left = exc.retry_after_seconds
+        if not pace.wait or pace.asked or exc.code != _DEVICE_CODE_COOLDOWN or not left:
+            raise
+        pace.wait = False  # once: a retry after a freeze never waits again
+        report_stage(account_id, "phone", exc.code)
+        await sleep(left)
+        refuse_if_proxy_changed(account_id)
+        screen, nodes = await _wait(serial, {"phone"})
+        if screen != "phone":
+            raise EmulatorError(_EMULATOR_FIELD_MISSING) from exc  # the app moved meanwhile
+        claim_code_request(account_id)
+        report_stage(account_id, "phone")
+    pace.asked = True
+    return nodes
+
+
 async def _submit_phone_and_code(
     account: AccountRead,
     serial: str,
     nodes: list[UiNode],
     phone: PhoneSignIn,
+    pace: _Pace,
 ) -> tuple[Screen, list[UiNode]]:
     if not account.phone:
         raise DeviceRefusedError(_DEVICE_PHONE_UNKNOWN)
     report_stage(account.account_id, "phone")
     # A proxy changed under this open: nothing is asked of Telegram from the old address.
     refuse_if_proxy_changed(account.account_id)
-    claim_code_request(account.account_id)
+    nodes = await _claim_code_request(account.account_id, serial, nodes, pace)
     cutoff = await _code_cutoff(account.account_id)
     await phone.take_baseline()
     await enter_phone(serial, nodes, account.phone)

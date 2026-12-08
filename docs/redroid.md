@@ -465,7 +465,8 @@ pods): the app stays alive but every `uiautomator dump` fails ("null root node")
 kills it. A dump that cannot be taken is therefore `unresponsive`, never an empty screen: the
 sign-in force-stops and relaunches the app (twice at most: a relaunch can freeze again at once)
 and starts again from its entry screen (a new login code only as the per-account pacing
-allows), and refuses with `emulator_app_unresponsive` on a third freeze. A screen nothing
+allows: the operator's open waits a pause left by another sign-in out once, on the phone
+screen, and says so in its dialog; warming's never waits), and refuses with `emulator_app_unresponsive` on a third freeze. A screen nothing
 recognises after a few BACKs is `emulator_screen_unknown`. Both reach the operator's dialog as
 the reason, and warming as passing causes; only a sign-in screen reads as signed out.
 

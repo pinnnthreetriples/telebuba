@@ -17,6 +17,8 @@ const STEPS = ['pod', 'boot', 'app', 'phone', 'code', 'password'] as const;
 type Step = (typeof STEPS)[number];
 // Before these there is no Android to show yet: the screen waits in its frame.
 const NO_SCREEN: ReadonlySet<MobileOpenStage> = new Set(['pod', 'boot']);
+// The reason the open reports on its number stage while it waits between two codes.
+const PAUSE_REASON = 'device_code_cooldown';
 
 export type MobileOutcome =
   | { phase: 'running' }
@@ -79,6 +81,9 @@ export function MobileOpenDialog({
   if (polled && isStep(polled) && STEPS.indexOf(polled) > STEPS.indexOf(reached)) {
     setReached(polled);
   }
+  // The app sits on its number screen while Telegram's pause between two login codes
+  // runs out (the second device's code was asked for moments ago): said, not a frozen step.
+  const pausing = running && stage === 'phone' && progress.data?.reason === PAUSE_REASON;
   const phoneId = progress.data?.phone_id;
   const refusal = outcome.phase === 'settled' ? outcome.result.sign_in_refusal : null;
 
@@ -103,7 +108,7 @@ export function MobileOpenDialog({
                   : 'info'
           }
         >
-          <span role="status">{t(`accounts.openMobile.status.${stage}`)}</span>
+          <span role="status">{t(`accounts.openMobile.status.${pausing ? 'pause' : stage}`)}</span>
           {refusal && (
             <span className="mt-1 block">
               {t('accounts.openMobile.reason', {

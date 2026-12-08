@@ -128,8 +128,12 @@ async def test_an_app_frozen_twice_in_a_row_is_restarted_twice_and_signed_in(
 
 @pytest.mark.asyncio
 async def test_a_frozen_app_never_asks_for_a_second_code_inside_its_pacing(
-    container: _Container,
+    container: _Container, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    async def never(_seconds: float) -> None:
+        pytest.fail("a pause this sign-in made itself is never waited out")
+
+    monkeypatch.setattr(_emulator_sign_in, "sleep", never)
     await _account()
     # Frozen after the number went in: the relaunched app is back on its phone screen.
     container.screens = ["phone", "unresponsive", "phone"]
