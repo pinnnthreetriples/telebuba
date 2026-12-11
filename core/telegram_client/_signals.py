@@ -30,6 +30,8 @@ SEND_ACTIONS = frozenset(
         "channel_post_publish",
         "post_comment",
         "comment_on_post",
+        # An edit puts new text in front of the group, so a flood on it is the same verdict.
+        "edit_comment",
         "send_dm",
         "send_chat_message",
         "copy_message_media",

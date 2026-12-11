@@ -1,7 +1,7 @@
 ---
 name: runtime-neurocomment
 description: Neurocomment listener, comments, captcha, joins, cooldowns and retention.
-last_updated: 2026-10-13
+last_updated: 2026-12-11
 edges:
   - target: context/runtime-discovery.md
     condition: where the campaign's channels came from
@@ -40,5 +40,6 @@ grounds_to:
 - Posts enter a bounded SQLite inbox before dispatch; `(channel, post_id)` deduplicates live/history overlap. Typed stages separate retryable pre-send faults, terminal decisions and ambiguous dispatch. Startup requeues only proven pre-send work; unknown delivery stays terminal.
 - Gap recovery installs live delivery first, then resumes a durable cursor through paced TTL-bounded pages. Fetch failure and a full inbox preserve the cursor for retry; a periodic pass heals reconnect gaps. Never use Telethon `catch_up()`.
 - Lifecycle locks only reserve/commit ownership; slow Telegram I/O stays outside. Generations fence runtime, reconcile, subscription, join, onboarding, sweep and backfill around await/RPC boundaries. Stop invalidates hung work; cancellation-resistant tasks remain owned until terminal.
+- Comment auto-replace is a per-campaign rule (delay range, `template` spintax or line-per-`variants`, text). A delivered comment gets its own due time; a 30 s loop inside the sweep's generation scope has the authoring account edit the same message. The text is chosen and stored before the edit, so a retry resends it and "not modified" counts as done. Rule off, comment deleted, edit window passed or a permanent refusal settle the row as skipped; `comment_text` keeps the original.
 
 Discovery has its own route in `runtime-discovery.md`.

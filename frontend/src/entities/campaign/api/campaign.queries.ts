@@ -29,5 +29,6 @@ export {
   stopNeurocommentMutation,
   updateAccountLimitsMutation,
   updateCampaignPromptMutation,
+  updateCampaignReplaceRuleMutation,
   updateNeurocommentSettingsMutation,
 } from '@/shared/api/@tanstack/react-query.gen';

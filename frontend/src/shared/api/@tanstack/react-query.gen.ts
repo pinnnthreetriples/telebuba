@@ -266,6 +266,7 @@ import {
   updateAccountLimits,
   updateAccountProfile,
   updateCampaignPrompt,
+  updateCampaignReplaceRule,
   updateLeadQueueSettings,
   updateNeurocommentSettings,
   updateNeuroshillingCampaign,
@@ -1045,6 +1046,9 @@ import type {
   UpdateCampaignPromptData,
   UpdateCampaignPromptError,
   UpdateCampaignPromptResponse,
+  UpdateCampaignReplaceRuleData,
+  UpdateCampaignReplaceRuleError,
+  UpdateCampaignReplaceRuleResponse,
   UpdateLeadQueueSettingsData,
   UpdateLeadQueueSettingsError,
   UpdateLeadQueueSettingsResponse,
@@ -5999,6 +6003,35 @@ export const updateCampaignPromptMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await updateCampaignPrompt({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Update Replace Rule
+ *
+ * Store a campaign's comment auto-replace rule (delay, mode and text).
+ */
+export const updateCampaignReplaceRuleMutation = (
+  options?: Partial<Options<UpdateCampaignReplaceRuleData>>,
+): UseMutationOptions<
+  UpdateCampaignReplaceRuleResponse,
+  UpdateCampaignReplaceRuleError,
+  Options<UpdateCampaignReplaceRuleData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateCampaignReplaceRuleResponse,
+    UpdateCampaignReplaceRuleError,
+    Options<UpdateCampaignReplaceRuleData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await updateCampaignReplaceRule({
         ...options,
         ...fnOptions,
         throwOnError: true,

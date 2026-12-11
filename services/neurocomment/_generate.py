@@ -18,7 +18,7 @@ from core.logging import log_event
 from schemas.neurocomment_pipeline import PipelineOutcome
 from schemas.telegram_actions import CommentOnPost, NewPostEvent
 from services.content import release_sent_text
-from services.neurocomment import _seams
+from services.neurocomment import _replace, _seams
 from services.neurocomment._llm import (  # noqa: F401 - compatibility facade
     _build_request,
     _gemini_reason,
@@ -225,6 +225,10 @@ async def _dispatch_reserved_comment(  # noqa: PLR0911 - explicit durable outcom
             exc=exc,
         )
         return PipelineOutcome.AMBIGUOUS
+    if result.status == "ok":
+        # After the commit, and outside its guard: scheduling the comment's auto-replace
+        # is optional bookkeeping that never raises, so it cannot unsettle a delivery.
+        await _replace.schedule(event.channel, event.post_id)
     return PipelineOutcome.TERMINAL
 
 

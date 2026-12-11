@@ -43,6 +43,7 @@ export function CampaignsCard({
   onSelect,
   onToggleStatus,
   onEditPrompt,
+  onEditReplace,
   onDelete,
   onCreate,
   channelFeedback,
@@ -68,6 +69,7 @@ export function CampaignsCard({
   onSelect: (campaignId: string) => void;
   onToggleStatus: (campaign: NeurocommentCampaign) => void;
   onEditPrompt: (campaign: NeurocommentCampaign) => void;
+  onEditReplace: (campaign: NeurocommentCampaign) => void;
   onDelete: (campaign: NeurocommentCampaign) => void;
   onCreate: () => void;
   channelFeedback: Record<string, FeedbackResult>;
@@ -161,6 +163,18 @@ export function CampaignsCard({
                     }}
                   >
                     <Icon name="pencil" size={16} />
+                  </IconButton>
+                  <IconButton
+                    size="md"
+                    // Lit while the rule is on, so the row says it without opening anything.
+                    tone={campaign.replace_enabled ? 'primary' : 'neutral'}
+                    aria-label={t('neurocomment.campaign.editReplace')}
+                    title={t('neurocomment.campaign.editReplace')}
+                    onClick={() => {
+                      onEditReplace(campaign);
+                    }}
+                  >
+                    <Icon name="arrow-swap" size={16} />
                   </IconButton>
                   <IconButton
                     size="md"

@@ -132,6 +132,8 @@ export function CommentHistoryModal({
                     comment={c}
                     account={labelOf.get(c.account_id) ?? c.account_id}
                     deletedLabel={t('neurocomment.feed.deleted')}
+                    replacedLabel={t('neurocomment.feed.replaced')}
+                    originalLabel={t('neurocomment.feed.original')}
                   />
                 ))}
               </ul>
@@ -147,12 +149,20 @@ function HistoryRow({
   comment,
   account,
   deletedLabel,
+  replacedLabel,
+  originalLabel,
 }: {
   comment: CommentRecord;
   account: string;
   deletedLabel: string;
+  replacedLabel: string;
+  originalLabel: string;
 }) {
   const deleted = Boolean(comment.deleted_at);
+  // After the auto-replace the channel shows the operator's text, so that is the row's
+  // body; what the account first wrote stays beneath it.
+  const replaced = comment.replace_state === 'replaced' && Boolean(comment.replace_text);
+  const shown = (replaced ? comment.replace_text : comment.comment_text) ?? '—';
   return (
     <li className="flex gap-3 border-b border-canvas py-2 last:border-b-0">
       <time
@@ -170,18 +180,23 @@ function HistoryRow({
             <Badge tone="danger" className="ml-auto shrink-0">
               {deletedLabel}
             </Badge>
+          ) : replaced ? (
+            <Badge tone="info" className="ml-auto shrink-0">
+              {replacedLabel}
+            </Badge>
           ) : null}
         </div>
         <p
           className={`line-clamp-3 break-words type-body ${deleted ? 'text-content-subtle' : 'text-content-primary'}`}
         >
           {/* <del>, not a bare strike: the struck text is announced as removed content. */}
-          {deleted ? (
-            <del className="line-through">{comment.comment_text ?? '—'}</del>
-          ) : (
-            (comment.comment_text ?? '—')
-          )}
+          {deleted ? <del className="line-through">{shown}</del> : shown}
         </p>
+        {replaced ? (
+          <p className="line-clamp-2 break-words type-small text-content-subtle">
+            {originalLabel}: {comment.comment_text ?? '—'}
+          </p>
+        ) : null}
       </div>
     </li>
   );

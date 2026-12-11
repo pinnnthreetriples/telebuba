@@ -58,9 +58,8 @@ from schemas.telegram_actions_chat import (
     SendChatMessage,
 )
 
-# The comment cluster (the write action and the thread read) is a sibling module too;
-# ``PostMediaKind`` went with it, being a classification of what a comment could use.
-from schemas.telegram_actions_comments import CommentOnPost, ReadPostComments
+# The comment cluster (write, edit, thread read) is a sibling module; so is ``PostMediaKind``.
+from schemas.telegram_actions_comments import CommentOnPost, EditComment, ReadPostComments
 
 # The contact-lookup read (phone -> Telegram user, via ``contacts.ImportContacts``) and
 # the outreach writes are siblings too; their result models stay in their modules.
@@ -346,6 +345,7 @@ TelegramAction = Annotated[
     | LeaveDiscussionGroup
     | PostComment
     | CommentOnPost
+    | EditComment
     | ClickButton
     | UpdateProfile
     | SetPrivacySettings

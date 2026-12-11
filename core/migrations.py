@@ -61,6 +61,7 @@ from core.migration_steps_chat_broadcast import (
     _add_chat_broadcast_tables,
 )
 from core.migration_steps_comment_mode import _add_neurocomment_settings_comment_mode
+from core.migration_steps_comment_replace import _add_neurocomment_comment_replace
 from core.migration_steps_console import (
     _add_warming_state_cycle_base,
     _add_warming_state_geo_ack,
@@ -326,6 +327,7 @@ MIGRATIONS: tuple[tuple[int, str, _Migration], ...] = (
     (125, "add_account_security_snapshots", _add_account_security_snapshots),
     (126, "add_account_twofa_attempts", _add_account_twofa_attempts),
     (127, "add_chat_broadcast_spam_recovery", _add_chat_broadcast_spam_recovery),
+    (128, "add_neurocomment_comment_replace", _add_neurocomment_comment_replace),
 )
 
 

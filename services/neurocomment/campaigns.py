@@ -20,6 +20,9 @@ from core.repositories.neurocomment import (
     set_campaign_account_channels,
     set_campaign_status,
 )
+from core.repositories.neurocomment import (
+    update_campaign_replace_rule as store_campaign_replace_rule,
+)
 from schemas.challenge import AccountChannel
 from schemas.neurocomment import ChannelLinkOutcome
 from services.neurocomment import _discovery_state, _rejoin, _runtime, _state
@@ -32,6 +35,7 @@ if TYPE_CHECKING:
         CampaignChannelList,
         CampaignCreate,
         CampaignList,
+        CampaignReplaceRule,
         CampaignRunStatus,
         NeurocommentCampaign,
     )
@@ -191,6 +195,15 @@ async def set_solver_enabled(campaign_id: str, value: bool | None) -> None:  # n
 async def update_campaign_prompt(campaign_id: str, prompt: str) -> None:
     """Replace a campaign's generation prompt (the edit-prompt modal)."""
     await db.update_campaign_prompt(campaign_id, prompt)
+
+
+async def update_campaign_replace_rule(campaign_id: str, rule: CampaignReplaceRule) -> None:
+    """Store a campaign's comment auto-replace rule.
+
+    It governs comments delivered from now on, plus one thing about those already
+    waiting: switching the rule off cancels their pending edits when they fall due.
+    """
+    await store_campaign_replace_rule(campaign_id, rule)
 
 
 async def set_status(campaign_id: str, status: CampaignRunStatus) -> None:

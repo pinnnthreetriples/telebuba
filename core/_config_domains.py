@@ -191,6 +191,18 @@ class NeurocommentSettings(BaseSettings):
     deletion_sweep_interval_seconds: float = Field(default=300.0, ge=0.0)
     # How far back the sweep re-checks posted comments for deletion.
     deletion_sweep_lookback_hours: float = Field(default=24.0, ge=0.0)
+    # Comment auto-replace (a per-campaign rule): after its delay a posted comment is
+    # edited into the operator's own text. The pass has its own tick because the
+    # five-minute sweep would smear a "5 to 15 minutes" rule; 0 disables the pass. It runs
+    # beside the deletion sweep, so it is also off whenever that sweep is.
+    replace_tick_seconds: float = Field(default=30.0, ge=0.0, le=3600.0)
+    # Due comments edited per tick: bounds one pass, the rest wait for the next.
+    replace_batch_size: int = Field(default=20, ge=1, le=500)
+    # Edits tried per comment before the replacement is given up, and the pause between two.
+    replace_max_attempts: int = Field(default=5, ge=1, le=50)
+    replace_retry_seconds: float = Field(default=120.0, ge=1.0, le=86_400.0)
+    # Telegram lets an author edit a message for 48 hours; older comments are not tried.
+    replace_edit_window_hours: float = Field(default=47.5, gt=0.0, le=48.0)
     # Retention for the append-only neurocomment tables (comments / challenges / join
     # log), which otherwise grow forever and slowly degrade the per-post quota reads.
     # 0 = keep forever (escape hatch), mirroring the warming retention windows. 90 days

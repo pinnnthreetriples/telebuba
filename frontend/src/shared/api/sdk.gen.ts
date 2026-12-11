@@ -778,6 +778,9 @@ import type {
   UpdateCampaignPromptData,
   UpdateCampaignPromptErrors,
   UpdateCampaignPromptResponses,
+  UpdateCampaignReplaceRuleData,
+  UpdateCampaignReplaceRuleErrors,
+  UpdateCampaignReplaceRuleResponses,
   UpdateLeadQueueSettingsData,
   UpdateLeadQueueSettingsErrors,
   UpdateLeadQueueSettingsResponses,
@@ -3580,6 +3583,31 @@ export const updateCampaignPrompt = <ThrowOnError extends boolean = false>(
     ThrowOnError
   >({
     url: '/api/v1/neurocomment/campaigns/{campaign_id}/prompt',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Update Replace Rule
+ *
+ * Store a campaign's comment auto-replace rule (delay, mode and text).
+ */
+export const updateCampaignReplaceRule = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateCampaignReplaceRuleData, ThrowOnError>,
+): RequestResult<
+  UpdateCampaignReplaceRuleResponses,
+  UpdateCampaignReplaceRuleErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateCampaignReplaceRuleResponses,
+    UpdateCampaignReplaceRuleErrors,
+    ThrowOnError
+  >({
+    url: '/api/v1/neurocomment/campaigns/{campaign_id}/replace-rule',
     ...options,
     headers: {
       'Content-Type': 'application/json',

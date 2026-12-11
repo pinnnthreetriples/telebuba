@@ -2069,6 +2069,10 @@
     "neurocomment_post_failed": "Comment failed",
     "neurocomment_post_unavailable": "Comment not sent — no connection to Telegram",
     "neurocomment_comment_deleted": "Comment deleted",
+    "neurocomment_comment_replaced": "Comment replaced",
+    "neurocomment_comment_replace_skipped": "Comment replacement cancelled",
+    "neurocomment_comment_replace_failed": "Comment replacement failed",
+    "neurocomment_replace_schedule_failed": "Could not schedule the comment replacement",
     "neurocomment_post_skipped": "Post skipped",
     "neurocomment_post_cooldown": "Cooldown between comments",
     "neurocomment_post_gated": "Comment not sent: the chat will not let this account write",
@@ -2718,7 +2722,14 @@
     "emulator_screen_timeout": "screen did not open",
     "emulator_app_offline": "the phone's app stayed offline",
     "emulator_app_unresponsive": "Telegram in the phone froze",
-    "emulator_screen_unknown": "unrecognised screen in the phone"
+    "emulator_screen_unknown": "unrecognised screen in the phone",
+    "rule_disabled": "auto-replace is off or has no text",
+    "comment_deleted": "the comment was already deleted",
+    "edit_window_expired": "Telegram no longer allows editing this message",
+    "message_gone": "message not found",
+    "not_allowed": "the account may not write in this chat",
+    "account_gone": "the account is gone",
+    "retries_exhausted": "out of attempts"
   },
   "logEventHint": {
     "neurocomment_no_account_available": "No account in the campaign can post in this channel. The exact reason is next to the row. Clears on its own: \"account paused\", \"re-joining the chat after losing access\", \"no data yet: the account has not been onboarded to this channel\" (onboarding reaches the pair on a later pass) and \"join by request: waiting for an admin to approve\" (if it is never approved, the whole channel leaves the campaign). Yours to set: \"per-account hourly limit reached\" — \"Comments per hour (per account)\"; \"per-channel daily limit reached\" — \"Comments per day per channel\"; \"the account is not warmed up, or its Trust-score is below the threshold\" — warming, or \"Min. trust-score to run\"; \"warming has not handed the account over to neurocomment yet\" — the Warming page; \"the account was taken off this channel by the operator\". Needs attention: \"chat restricted: a mute, an unconfirmed ban, or a captcha not passed\", \"joining the chat failed\", \"the account is banned in the channel's chat\", \"join attempts used up\", \"no accounts linked\" and \"the account is in the chat but not commenting: no more specific reason\" — link another account, or link the channel again.",
@@ -2771,6 +2782,7 @@
       "leave_discussion_group": "Leave channel chat",
       "post_comment": "Post comment",
       "comment_on_post": "Comment on post",
+      "edit_comment": "Comment edit",
       "click_button": "Click button",
       "update_profile": "Update profile",
       "set_privacy_settings": "Privacy settings",
@@ -2921,7 +2933,9 @@
       "title": "Published comments",
       "empty": "No published comments yet",
       "history": "Full history",
-      "deleted": "deleted"
+      "deleted": "deleted",
+      "replaced": "replaced",
+      "original": "was"
     },
     "campaigns": {
       "title": "Campaigns",
@@ -3008,6 +3022,7 @@
       "run": "Run",
       "pause": "Pause",
       "editPrompt": "Edit prompt",
+      "editReplace": "Comment auto-replace",
       "delete": "Delete campaign",
       "actions": "Actions",
       "meta": "{{channels}} channels · {{accounts}} accounts",
@@ -3060,6 +3075,40 @@
         "title": "Delete campaign “{{name}}”?",
         "body": "The campaign, its channels and account links will be deleted. This cannot be undone.",
         "confirm": "Delete"
+      },
+      "campaignReplace": {
+        "saveFailed": "Could not save. Try again.",
+        "title": "Comment auto-replace",
+        "sub": "{{name}} · after a set time the account edits its comment into your text",
+        "enable": "Replace comments",
+        "delay": "Replace after",
+        "from": "from",
+        "to": "to",
+        "minutes": "minutes",
+        "delayMin": "Delay from, minutes",
+        "delayMax": "Delay to, minutes",
+        "delayHint": "Each comment gets a random time within this range.",
+        "mode": "Where the text comes from",
+        "modes": {
+          "template": "Template",
+          "variants": "Ready variants"
+        },
+        "templateHint": "Options go in braces: {Hello|Hi}. One is taken from every group.",
+        "variantsHint": "Each line is one variant, sent as written. Variants: {{count}}",
+        "textLabel": "Replacement text",
+        "placeholder": {
+          "template": "{Hello|Hi}! {Details|Link} in my profile",
+          "variants": "Details are in my profile\nSend me a message"
+        },
+        "preview": "Sample result",
+        "another": "Another sample",
+        "previewEmpty": "Type a text to see a sample",
+        "problem": {
+          "delay": "The delay is a whole number from {{min}} to {{max}} minutes.",
+          "range": "\"From\" cannot exceed \"to\".",
+          "text": "Enter a replacement text or switch auto-replace off.",
+          "tooLong": "The text is too long."
+        }
       },
       "campaignPrompt": {
         "title": "Campaign prompt",
