@@ -22,6 +22,7 @@ from schemas.neurocomment import (
     AssignAccountRequest,
     CampaignCreate,
     CampaignList,
+    CampaignReplaceRule,
     ChannelLinkOutcome,
     CommentRecord,
     LinkChannelRequest,
@@ -193,6 +194,16 @@ async def remove_channel(campaign_id: str, body: LinkChannelRequest) -> None:
 async def update_prompt(campaign_id: str, body: UpdatePromptRequest) -> None:
     """Replace a campaign's generation prompt (the edit-prompt modal)."""
     await nc_service.update_campaign_prompt(campaign_id, body.prompt)
+
+
+@router.put(
+    "/campaigns/{campaign_id}/replace-rule",
+    status_code=http_status.HTTP_204_NO_CONTENT,
+    operation_id="updateCampaignReplaceRule",
+)
+async def update_replace_rule(campaign_id: str, body: CampaignReplaceRule) -> None:
+    """Store a campaign's comment auto-replace rule (delay, mode and text)."""
+    await nc_service.update_campaign_replace_rule(campaign_id, body)
 
 
 @router.post(

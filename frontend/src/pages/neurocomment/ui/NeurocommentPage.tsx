@@ -8,6 +8,7 @@ import {
   campaignChallengesQueryOptions,
   CampaignDeleteModal,
   CampaignPromptModal,
+  CampaignReplaceModal,
   campaignsQueryOptions,
   checkCampaignChannelBansMutation,
   clearNeurocommentListenerMutation,
@@ -28,6 +29,7 @@ import {
   startNeurocommentMutation,
   stopNeurocommentMutation,
   updateCampaignPromptMutation,
+  updateCampaignReplaceRuleMutation,
 } from '@/entities/campaign';
 import { clearLogsMutation, logCountQueryOptions, logsQueryOptions } from '@/entities/log';
 import { ChannelDiscoveryButton, UserParserButton } from '@/features/channel-discovery';
@@ -131,6 +133,7 @@ export function NeurocommentPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showListenerEdit, setShowListenerEdit] = useState(false);
   const [promptFor, setPromptFor] = useState<NeurocommentCampaign | null>(null);
+  const [replaceFor, setReplaceFor] = useState<NeurocommentCampaign | null>(null);
   const [deleteFor, setDeleteFor] = useState<NeurocommentCampaign | null>(null);
   // Set only when the backend rejects a start it thought was fine — the
   // client-known case is derived below (listenerIsWarming), not stored.
@@ -222,6 +225,7 @@ export function NeurocommentPage() {
   const removeAccount = useMutation(removeCampaignAccountMutation());
   const setAccountChannel = useMutation(setCampaignAccountChannelMutation());
   const updatePrompt = useMutation(updateCampaignPromptMutation());
+  const updateReplaceRule = useMutation(updateCampaignReplaceRuleMutation());
   const clearLogs = useMutation(clearLogsMutation());
   const checkBans = useMutation(checkCampaignChannelBansMutation());
 
@@ -627,6 +631,7 @@ export function NeurocommentPage() {
               setSelected(campaign.campaign_id);
               setPromptFor(campaign);
             }}
+            onEditReplace={setReplaceFor}
             onDelete={setDeleteFor}
             onCreate={() => {
               setShowCreate(true);
@@ -877,6 +882,32 @@ export function NeurocommentPage() {
                 body: { account_id: accountId },
               }),
             );
+          }}
+        />
+      ) : null}
+
+      {replaceFor ? (
+        <CampaignReplaceModal
+          campaignName={replaceFor.name}
+          initialRule={{
+            enabled: replaceFor.replace_enabled ?? false,
+            delay_min_minutes: replaceFor.replace_delay_min_minutes ?? 5,
+            delay_max_minutes: replaceFor.replace_delay_max_minutes ?? 15,
+            mode: replaceFor.replace_mode ?? 'template',
+            text: replaceFor.replace_text ?? '',
+          }}
+          onClose={() => {
+            setReplaceFor(null);
+          }}
+          onSave={(rule) => {
+            // Per campaign row, like the prompt: the promise owns its own refresh. The
+            // modal gets it back, so a refused rule is shown instead of "saved".
+            const call = updateReplaceRule.mutateAsync({
+              path: { campaign_id: replaceFor.campaign_id },
+              body: rule,
+            });
+            afterSettle(call);
+            return call;
           }}
         />
       ) : null}

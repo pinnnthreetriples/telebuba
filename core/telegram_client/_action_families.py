@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from core.telegram_client._broadcast import broadcast_log_extra, dispatch_broadcast_action
 from core.telegram_client._channels import _channel_log_extra, _dispatch_channel_action
+from core.telegram_client._comment_edit import dispatch_edit_comment, edit_comment_log_extra
 from core.telegram_client._masstagging import dispatch_masstag_action, masstag_log_extra
 from core.telegram_client._outreach import dispatch_outreach_action, outreach_log_extra
 from core.telegram_client._warm_dispatch import dispatch_warming_action, warm_log_extra
@@ -35,6 +36,8 @@ _FAMILIES: dict[str, _Family] = {
     "broadcast_": _Family(dispatch_broadcast_action, broadcast_log_extra),
     "masstag_": _Family(dispatch_masstag_action, masstag_log_extra),
     "outreach_": _Family(dispatch_outreach_action, outreach_log_extra),
+    # A family of one, named whole: ``_dispatch_action`` has no arm left to give it.
+    "edit_comment": _Family(dispatch_edit_comment, edit_comment_log_extra),
 }
 
 

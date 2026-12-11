@@ -110,3 +110,22 @@ test('the close button calls onClose', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
   expect(onClose).toHaveBeenCalled();
 });
+
+test('a replaced comment shows what it became, with the original beneath', async () => {
+  routeComments({
+    items: [
+      { ...comment(1, 'first words'), replace_state: 'replaced', replace_text: 'see my profile' },
+      // Skipped: the channel still shows the original, so the row does too.
+      { ...comment(2, 'left alone'), replace_state: 'skipped', replace_text: 'never sent' },
+    ],
+    next_cursor: null,
+  });
+  renderWithClient(<CommentHistoryModal campaignId="c1" accounts={ACCOUNTS} onClose={vi.fn()} />);
+  await waitFor(() => {
+    expect(screen.getByText('see my profile')).toBeInTheDocument();
+  });
+  expect(screen.getByText('заменён')).toBeInTheDocument();
+  expect(screen.getByText('было: first words')).toBeInTheDocument();
+  expect(screen.getByText('left alone')).toBeInTheDocument();
+  expect(screen.queryByText('never sent')).not.toBeInTheDocument();
+});

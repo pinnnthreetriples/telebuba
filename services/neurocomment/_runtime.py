@@ -259,10 +259,12 @@ def _ensure_sweep_running() -> None:
 
 async def _run_owned_sweep(account_id: str, generation: int) -> None:
     """Run the sweep with a lease inherited by every Telegram/LLM seam it calls."""
-    from services.neurocomment import _seams  # noqa: PLC0415
+    from services.neurocomment import _replace, _seams  # noqa: PLC0415
 
     with _seams.generation_scope(lambda: _runtime_owner_is_current(account_id, generation)):
-        await _sweep_loop()
+        # The comment auto-replace pass lives and dies with this sweep, on its lease.
+        async with _replace.running():
+            await _sweep_loop()
 
 
 async def _cancel_bounded(*tasks: asyncio.Task[None] | None) -> set[asyncio.Task[None]]:

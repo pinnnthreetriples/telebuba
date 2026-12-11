@@ -19,6 +19,7 @@ function renderCard(overrides: Partial<Props> = {}) {
     onSelect: vi.fn(),
     onToggleStatus: vi.fn(),
     onEditPrompt: vi.fn(),
+    onEditReplace: vi.fn(),
     onDelete: vi.fn(),
     onCreate: vi.fn(),
     channelFeedback: {},
@@ -89,10 +90,12 @@ test('campaign icon actions keep their callbacks', async () => {
 
   await userEvent.click(screen.getByRole('button', { name: 'Поставить на паузу' }));
   await userEvent.click(screen.getByRole('button', { name: 'Редактировать промт' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Автозамена комментария' }));
   await userEvent.click(screen.getByRole('button', { name: 'Удалить кампанию' }));
 
   expect(props.onToggleStatus).toHaveBeenCalledWith(CAMPAIGN);
   expect(props.onEditPrompt).toHaveBeenCalledWith(CAMPAIGN);
+  expect(props.onEditReplace).toHaveBeenCalledWith(CAMPAIGN);
   expect(props.onDelete).toHaveBeenCalledWith(CAMPAIGN);
 });
 
@@ -181,6 +184,7 @@ test('карточку кампании можно выбрать с клави�
   expect(pause).toHaveClass('focus-visible:outline-action-primary');
   expect(surface()?.className).toMatch(REVEALED);
 
+  await userEvent.tab();
   await userEvent.tab();
   await userEvent.tab();
   await userEvent.tab();

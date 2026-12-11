@@ -61,6 +61,7 @@ FRESH_DB_PATHS = (
     "tests/core/test_migrations*.py",
     "tests/core/repositories/neurocomment/test_schema_migrations.py",
     "tests/core/repositories/neurocomment/test_settings_comment_mode_migration.py",
+    "tests/core/repositories/neurocomment/test_comment_replace_migration.py",
 )
 _SIDECARS = ("-wal", "-shm", "-journal")
 _PIPELINE_MODULES = ("core.db_snapshot", "core.migration")

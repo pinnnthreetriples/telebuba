@@ -190,6 +190,7 @@ export function OverviewPatterns() {
                 setCampaignId(item.campaign_id);
                 setPromptFor(item);
               }}
+              onEditReplace={() => undefined}
               onDelete={setDeleteFor}
               onCreate={() => setCreateCampaignOpen(true)}
               channelFeedback={{}}

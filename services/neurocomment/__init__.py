@@ -53,6 +53,7 @@ from services.neurocomment.campaigns import (
     set_solver_enabled,
     skip_pair,
     update_campaign_prompt,
+    update_campaign_replace_rule,
 )
 from services.neurocomment.campaigns import (
     set_status as set_campaign_status,
@@ -129,4 +130,5 @@ __all__ = [
     "start_neurocomment",
     "stop_neurocomment",
     "update_campaign_prompt",
+    "update_campaign_replace_rule",
 ]

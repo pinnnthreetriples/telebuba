@@ -17016,6 +17016,88 @@
         }
       }
     },
+    "/api/v1/neurocomment/campaigns/{campaign_id}/replace-rule": {
+      "put": {
+        "tags": [
+          "neurocomment"
+        ],
+        "summary": "Update Replace Rule",
+        "description": "Store a campaign's comment auto-replace rule (delay, mode and text).",
+        "operationId": "updateCampaignReplaceRule",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "tb_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tb Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignReplaceRule"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/neurocomment/campaigns/{campaign_id}/solver": {
       "post": {
         "tags": [
@@ -29275,6 +29357,50 @@
         "title": "CampaignList",
         "description": "Wrapper so callers never receive a raw list (non-negotiable #2)."
       },
+      "CampaignReplaceRule": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "delay_min_minutes": {
+            "type": "integer",
+            "maximum": 2820.0,
+            "minimum": 1.0,
+            "title": "Delay Min Minutes"
+          },
+          "delay_max_minutes": {
+            "type": "integer",
+            "maximum": 2820.0,
+            "minimum": 1.0,
+            "title": "Delay Max Minutes"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "template",
+              "variants"
+            ],
+            "title": "Mode"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "delay_min_minutes",
+          "delay_max_minutes",
+          "mode",
+          "text"
+        ],
+        "title": "CampaignReplaceRule",
+        "description": "The operator's auto-replace rule for one campaign (the route body and the stored row)."
+      },
       "ChallengeOutcomeCounts": {
         "properties": {
           "solved": {
@@ -31463,6 +31589,91 @@
               }
             ],
             "title": "Deleted At"
+          },
+          "replace_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "replaced",
+                  "skipped"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace State"
+          },
+          "replace_due_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Due At"
+          },
+          "replace_scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Scheduled At"
+          },
+          "replace_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Text"
+          },
+          "replace_attempts": {
+            "type": "integer",
+            "title": "Replace Attempts",
+            "default": 0
+          },
+          "replace_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rule_disabled",
+                  "comment_deleted",
+                  "edit_window_expired",
+                  "message_gone",
+                  "not_allowed",
+                  "account_gone",
+                  "retries_exhausted"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Reason"
+          },
+          "replaced_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaced At"
           }
         },
         "type": "object",
@@ -34846,6 +35057,35 @@
               }
             ],
             "title": "Solver Enabled"
+          },
+          "replace_enabled": {
+            "type": "boolean",
+            "title": "Replace Enabled",
+            "default": false
+          },
+          "replace_delay_min_minutes": {
+            "type": "integer",
+            "title": "Replace Delay Min Minutes",
+            "default": 5
+          },
+          "replace_delay_max_minutes": {
+            "type": "integer",
+            "title": "Replace Delay Max Minutes",
+            "default": 15
+          },
+          "replace_mode": {
+            "type": "string",
+            "enum": [
+              "template",
+              "variants"
+            ],
+            "title": "Replace Mode",
+            "default": "template"
+          },
+          "replace_text": {
+            "type": "string",
+            "title": "Replace Text",
+            "default": ""
           },
           "channel_count": {
             "type": "integer",

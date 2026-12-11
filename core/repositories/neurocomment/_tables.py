@@ -27,6 +27,7 @@ from sqlalchemy import (
 
 from core.channel_tokens import channel_fold_sql
 from core.db import _metadata
+from core.repositories.neurocomment import _replace_columns
 
 if TYPE_CHECKING:
     from sqlalchemy import TextClause
@@ -42,6 +43,7 @@ _neurocomment_campaigns = Table(
     Column("updated_at", String, nullable=False),
     # Per-campaign solver override (#14): NULL defers to the global flag (#148).
     Column("solver_enabled", Boolean, nullable=True),
+    *_replace_columns.campaign_replace_columns(),
 )
 _neurocomment_campaign_channels = Table(
     "neurocomment_campaign_channels",
@@ -275,16 +277,15 @@ _neurocomment_comments = Table(
     Column("comment_msg_id", Integer, nullable=True),
     Column("created_at", String, nullable=False),
     Column("updated_at", String, nullable=False),
-    # Set (migration #27) when a posted comment is later found deleted from the
-    # channel — NULL = still live. Its status stays 'posted' (it *was* delivered).
+    # Migration #27: when a posted comment was found deleted. NULL = live; stays 'posted'.
     Column("deleted_at", String, nullable=True),
-    # Reply-mode ownership (migration #53). ``status`` remains the public quota/result
-    # lifecycle; these fields say whether a parked reply is safe to retry after a crash.
+    # Reply-mode ownership (#53), beside ``status``: is a parked reply safe to retry?
     Column("reply_state", String, nullable=True),
     Column("reply_stage", String, nullable=True),
     Column("reply_outcome", String, nullable=True),
     Column("reply_attempts", Integer, nullable=False, server_default="0"),
     Column("reply_deadline_at", String, nullable=True),
+    *_replace_columns.comment_replace_columns(),
     CheckConstraint(
         "reply_state IS NULL OR reply_state IN ('waiting', 'reply_processing', 'terminal')",
         name="ck_neurocomment_comments_reply_state",

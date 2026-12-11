@@ -1707,6 +1707,34 @@ export type CampaignList = {
 };
 
 /**
+ * CampaignReplaceRule
+ *
+ * The operator's auto-replace rule for one campaign (the route body and the stored row).
+ */
+export type CampaignReplaceRule = {
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Delay Min Minutes
+   */
+  delay_min_minutes: number;
+  /**
+   * Delay Max Minutes
+   */
+  delay_max_minutes: number;
+  /**
+   * Mode
+   */
+  mode: 'template' | 'variants';
+  /**
+   * Text
+   */
+  text: string;
+};
+
+/**
  * ChallengeOutcomeCounts
  *
  * The four header counters over the challenge audit table for a time window (#148).
@@ -3008,6 +3036,42 @@ export type CommentRecord = {
    * Deleted At
    */
   deleted_at?: string | null;
+  /**
+   * Replace State
+   */
+  replace_state?: 'pending' | 'replaced' | 'skipped' | null;
+  /**
+   * Replace Due At
+   */
+  replace_due_at?: string | null;
+  /**
+   * Replace Scheduled At
+   */
+  replace_scheduled_at?: string | null;
+  /**
+   * Replace Text
+   */
+  replace_text?: string | null;
+  /**
+   * Replace Attempts
+   */
+  replace_attempts?: number;
+  /**
+   * Replace Reason
+   */
+  replace_reason?:
+    | 'rule_disabled'
+    | 'comment_deleted'
+    | 'edit_window_expired'
+    | 'message_gone'
+    | 'not_allowed'
+    | 'account_gone'
+    | 'retries_exhausted'
+    | null;
+  /**
+   * Replaced At
+   */
+  replaced_at?: string | null;
 };
 
 /**
@@ -5053,6 +5117,26 @@ export type NeurocommentCampaign = {
    * Solver Enabled
    */
   solver_enabled?: boolean | null;
+  /**
+   * Replace Enabled
+   */
+  replace_enabled?: boolean;
+  /**
+   * Replace Delay Min Minutes
+   */
+  replace_delay_min_minutes?: number;
+  /**
+   * Replace Delay Max Minutes
+   */
+  replace_delay_max_minutes?: number;
+  /**
+   * Replace Mode
+   */
+  replace_mode?: 'template' | 'variants';
+  /**
+   * Replace Text
+   */
+  replace_text?: string;
   /**
    * Channel Count
    */
@@ -18106,6 +18190,46 @@ export type UpdateCampaignPromptResponses = {
 
 export type UpdateCampaignPromptResponse =
   UpdateCampaignPromptResponses[keyof UpdateCampaignPromptResponses];
+
+export type UpdateCampaignReplaceRuleData = {
+  body: CampaignReplaceRule;
+  path: {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+  };
+  query?: never;
+  url: '/api/v1/neurocomment/campaigns/{campaign_id}/replace-rule';
+};
+
+export type UpdateCampaignReplaceRuleErrors = {
+  /**
+   * Not authenticated
+   */
+  401: ErrorEnvelope;
+  /**
+   * Request validation failed
+   */
+  422: ErrorEnvelope;
+  /**
+   * Internal server error
+   */
+  500: ErrorEnvelope;
+};
+
+export type UpdateCampaignReplaceRuleError =
+  UpdateCampaignReplaceRuleErrors[keyof UpdateCampaignReplaceRuleErrors];
+
+export type UpdateCampaignReplaceRuleResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type UpdateCampaignReplaceRuleResponse =
+  UpdateCampaignReplaceRuleResponses[keyof UpdateCampaignReplaceRuleResponses];
 
 export type SetCampaignSolverData = {
   body: SolverToggleRequest;

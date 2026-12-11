@@ -38,10 +38,9 @@ def migrated_engine(legacy_engine: _EngineFactory) -> Engine:
     return engine
 
 
-def test_the_registry_carries_the_migration_last_exactly_once_and_in_order() -> None:
+def test_the_registry_carries_the_migration_exactly_once_and_in_order() -> None:
     entries = [entry for entry in MIGRATIONS if entry[2] is _STEP]
     assert entries == [(127, "add_chat_broadcast_spam_recovery", _STEP)]
-    assert MIGRATIONS[-1][0] == 127
     versions = [entry[0] for entry in MIGRATIONS]
     assert versions == sorted(versions)
     assert len(versions) == len(set(versions))

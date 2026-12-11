@@ -1,4 +1,4 @@
-"""Commenting on a channel post — the write action, the thread read, and their models.
+"""Commenting on a channel post — the write, the edit, the thread read, and their models.
 
 Its own module because ``telegram_actions`` is at the file-size cap, but the grouping is
 not arbitrary: these are the two halves of one loop. The read hands out DISCUSSION-GROUP
@@ -44,6 +44,21 @@ class CommentOnPost(BaseModel):
     post_id: int
     text: str = Field(min_length=1)
     reply_to: int | None = None
+
+
+class EditComment(BaseModel):
+    """Replace the text of a comment this account wrote under a channel post.
+
+    ``message_id`` is the comment's id in the linked DISCUSSION GROUP — what
+    ``CommentOnPost`` returned when it was sent — never a channel post id. Editing to the
+    text the message already carries is a success, so a retry of an attempt whose answer
+    was lost is safe.
+    """
+
+    action_type: Literal["edit_comment"] = "edit_comment"
+    channel: str = Field(min_length=1)
+    message_id: int
+    text: str = Field(min_length=1)
 
 
 class ReadPostComments(BaseModel):

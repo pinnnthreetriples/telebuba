@@ -26,6 +26,12 @@ from pydantic import BaseModel, ConfigDict, Field
 # The inbound request bodies live in a sibling module for the file-size budget;
 # re-exported here so ``from schemas.neurocomment import LinkChannelRequest`` etc.
 # keep working.
+from schemas._neurocomment_replace import (  # noqa: F401, TC001 - re-export; Pydantic needs the runtime types.
+    CampaignReplaceRule,
+    ReplaceMode,
+    ReplaceSkipReason,
+    ReplaceState,
+)
 from schemas._neurocomment_requests import (  # noqa: F401 - re-export for existing call sites
     AssignAccountRequest,
     CampaignRunStatus,
@@ -98,6 +104,12 @@ class NeurocommentCampaign(BaseModel):
     updated_at: str = Field(min_length=1)
     # Per-campaign challenge-solver override (#148): None defers to the global flag.
     solver_enabled: bool | None = None
+    # Comment auto-replace: the stored ``CampaignReplaceRule``, flat like its columns.
+    replace_enabled: bool = False
+    replace_delay_min_minutes: int = 5
+    replace_delay_max_minutes: int = 15
+    replace_mode: ReplaceMode = "template"
+    replace_text: str = ""
     channel_count: int = Field(default=0, ge=0)
     account_count: int = Field(default=0, ge=0)
 
@@ -269,6 +281,16 @@ class CommentRecord(BaseModel):
     updated_at: str = Field(min_length=1)
     # Set when a delivered comment is later found removed from the channel; NULL = live.
     deleted_at: str | None = None
+    # Auto-replace of this comment; ``replace_state`` None = never scheduled.
+    # ``comment_text`` stays the text first sent, ``replace_text`` is what it became.
+    replace_state: ReplaceState | None = None
+    replace_due_at: str | None = None
+    # When the comment was scheduled, i.e. delivered: the start of its edit window.
+    replace_scheduled_at: str | None = None
+    replace_text: str | None = None
+    replace_attempts: int = 0
+    replace_reason: ReplaceSkipReason | None = None
+    replaced_at: str | None = None
 
 
 class CommentList(BaseModel):
