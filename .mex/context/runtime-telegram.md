@@ -1,7 +1,7 @@
 ---
 name: runtime-telegram
 description: Telegram client, sessions, proxies, profile, privacy and account removal.
-last_updated: 2026-11-30
+last_updated: 2026-12-14
 edges:
   - target: patterns/account-devices.md
     condition: account devices, the second sign-in or the mobile container
@@ -33,7 +33,7 @@ grounds_to:
 - `edit_2fa` also writes an empty new-password hash whenever `new_password` is falsy, and a present-but-empty hash REMOVES the cloud password — so an email-only change must omit the password fields from the flags entirely. `EMAIL_UNCONFIRMED_<N>` there is a success signal, not a failure: the setting applied and N is the mailed code's length, which the operator types back in a second request.
 - The gateway's "was this dispatched" verdict keys off whether a client was borrowed, not off which RPC failed, so a dispatcher's FIRST call must be one it owns: a convenience method that reads before it writes turns a lost read into a reported "may have been applied", which the service then persists as an unconfirmed credential.
 - A cloud password is stored because an account whose session is reset cannot re-authorise without it, and it is returned to the operator exactly once. A write whose answer was lost still persists when nothing was stored; an unconfirmed change keeps the previous value instead, rather than overwrite a credential Telegram is known to accept with one that may never have been applied — unless the live read shows no password at all, which makes the stored value stale rather than the previous one in force.
-- Web-login dresses pages and paused workers over a kept CDP socket (detach undresses); Chrome dies with the backend or an undressable worker. Language: device's; timezone: proxy's. A relative profile dir hands argv to a live Chrome (operator's IP). Popups: send all, resume, await; none runs undressed.
+- Web-login dresses pages and paused workers over a kept CDP socket (detach undresses); Chrome dies with the backend or an undressable worker; a shared worker already gone (-32001 and absent from getTargets) is skipped, not fatal. Language: device's; timezone: proxy's. A relative profile dir hands argv to a live Chrome (operator's IP). Popups: send all, resume, await; none runs undressed.
 - An RPC success doesn't prove every profile field is visible/stored: confirm from a fresh read, never persist a lag-sensitive "confirmed".
 - Session audit/closing/re-key: `docs/session-audit.md`; QR login: `docs/qr-login.md`.
 - Sending clients set `parse_mode=None`: operator text is never transformed, only generated text is cleaned.
