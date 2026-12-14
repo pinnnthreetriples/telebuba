@@ -1,7 +1,7 @@
 ---
 name: runtime-telegram
 description: Telegram client, sessions, proxies, profile, privacy and account removal.
-last_updated: 2026-11-30
+last_updated: 2026-12-14
 edges:
   - target: patterns/account-devices.md
     condition: account devices, the second sign-in or the mobile container
