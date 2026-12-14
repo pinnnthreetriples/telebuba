@@ -53,7 +53,12 @@ _PAGE = "page"
 # its own logs; it sends no initConnection, so it is absent from Telegram's session
 # record, and its requests still leave through the account's proxy. Resuming it at once
 # costs nothing real. If a future Chrome starts answering, put the type back.
-_WORKER_TYPES = frozenset({"worker", "shared_worker"})
+_SHARED_WORKER = "shared_worker"
+_WORKER_TYPES = frozenset({"worker", _SHARED_WORKER})
+# The CDP error for a session that no longer exists (its target detached or was destroyed).
+# Live 2026-12-14: WebK's shared worker regularly vanishes between its attach and our
+# dressing command, and closing the browser over it cost the operator the window.
+_SESSION_GONE = "(-32001)"
 _ATTACHED = "Target.attachedToTarget"
 _AUTO_ATTACH: dict[str, object] = {
     "autoAttach": True,
@@ -186,6 +191,12 @@ class TargetDriver:
             logger.warning("Dressing a %s target failed (%r).", kind, exc)
             if isinstance(exc, LocaleRejectedError):
                 self._locale_rejected = exc
+            if kind == _SHARED_WORKER and await self._is_gone(target_info, exc):
+                # Chrome tore it down before we got to it: nothing is left to run, so
+                # there is nothing to fail closed over. It is not resumed either.
+                logger.info("A shared worker was gone before it could be dressed.")
+                resume = False
+                return None
             if kind in _WORKER_TYPES:
                 # Fail CLOSED, and harder than for a page: this may be the worker that
                 # sends initConnection, so it is never resumed: the browser goes.
@@ -235,6 +246,28 @@ class TargetDriver:
                 "An undressed page could not be closed (%s); leaving it paused.",
                 type(exc).__name__,
             )
+
+    async def _is_gone(self, target_info: object, exc: BaseException) -> bool:
+        """True only when the target's session is lost AND the browser no longer lists it.
+
+        Anything short of that proof (another error, ``getTargets`` failing, the target
+        still listed) is False, so the caller fails closed as before. Only shared workers
+        ask: a dedicated worker is never in ``getTargets``, so its absence proves nothing.
+        """
+        info = cast("dict[str, object]", target_info) if isinstance(target_info, dict) else {}
+        target_id = info.get("targetId")
+        if not isinstance(exc, CdpError) or _SESSION_GONE not in str(exc) or not target_id:
+            return False
+        try:
+            reply = await asyncio.wait_for(
+                self._session.send_command("Target.getTargets"), _DRESS_TIMEOUT
+            )
+        except (CdpError, OSError, TimeoutError):
+            return False
+        listed = reply.get("targetInfos")
+        if not isinstance(listed, list):
+            return False
+        return all(isinstance(t, dict) and t.get("targetId") != target_id for t in listed)
 
     async def _end_window(self) -> None:
         """Close the whole browser rather than let an undressed worker run.

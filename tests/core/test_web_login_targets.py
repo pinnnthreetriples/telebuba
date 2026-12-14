@@ -372,3 +372,53 @@ async def test_a_page_whose_dressing_is_cut_short_by_aclose_is_never_resumed(
     await driver.aclose()
 
     assert session.sent(_RESUME) == []
+
+
+class _VanishingWorker(_Session):
+    """A shared worker Chrome tore down between attaching it and our dressing command."""
+
+    def __init__(self, kind: str, *, still_listed: bool) -> None:
+        super().__init__(events=[attached("W1", kind), attached("P1", "page")])
+        self._listed = still_listed
+
+    async def send_command(
+        self, method: str, params: dict[str, object] | None = None, *, session_id: str | None = None
+    ) -> dict[str, object]:
+        if method == "Runtime.evaluate" and session_id == "W1":
+            msg = "CDP command failed (-32001): Session with given id not found."
+            raise CdpError(msg)
+        reply = await super().send_command(method, params, session_id=session_id)
+        if method == "Target.getTargets":
+            listed = [{"targetId": "W1", "type": "shared_worker"}] if self._listed else []
+            return {"targetInfos": [{"targetId": "P1", "type": "page"}, *listed]}
+        return reply
+
+
+@pytest.mark.asyncio
+async def test_a_shared_worker_that_is_already_gone_does_not_close_the_window() -> None:
+    """Live 2026-12-14: WebK's shared worker vanished before it could be dressed.
+
+    Its session was gone (-32001), so nothing of it can run; closing the browser over it
+    only cost the operator the window, on every launch.
+    """
+    session = _VanishingWorker("shared_worker", still_listed=False)
+
+    page = await _driver(session).first_page_session()
+
+    assert page == "P1"
+    assert session.sent(_CLOSE) == []
+    assert all(target != "W1" for _p, target in session.sent(_RESUME))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("kind", "listed"), [("shared_worker", True), ("worker", False)])
+async def test_a_lost_session_closes_the_browser_unless_the_worker_is_provably_gone(
+    kind: str, *, listed: bool
+) -> None:
+    """Still listed, or a dedicated worker (never listed by getTargets): fail closed."""
+    session = _VanishingWorker(kind, still_listed=listed)
+
+    with pytest.raises(CdpError):
+        await _driver(session).first_page_session()
+
+    assert session.sent(_CLOSE) == [({}, None)]
